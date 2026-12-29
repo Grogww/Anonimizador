@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Um runtime só: cada alvo subiria os seus contêineres, e os testes unitários já cobrem net8.0 e net10.0. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- xUnit v3 gera um executável por projeto de testes. -->
+    <OutputType>Exe</OutputType>
+    <!-- As mesmas exceções de Anonimizador.Tests: xUnit1030 e sublinhado no nome dos testes. -->
+    <NoWarn>$(NoWarn);CA2007;CA1707</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+    <!-- Só para corrigir a versão que o SqlClient traz (ver Directory.Packages.props). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Testcontainers.MsSql" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Anonimizador\Anonimizador.csproj" />
+  </ItemGroup>
+
+</Project>
