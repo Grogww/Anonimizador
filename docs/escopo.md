@@ -194,8 +194,9 @@ sobre dicionários embutidos. Colisões aqui são toleráveis.
   maiúsculas): o mesmo nome gera sempre o mesmo substituto, mas dois nomes que só compartilham o sobrenome
   recebem, em geral, sobrenomes substitutos diferentes — o substituto não revela parentesco.
 - **E-mail:** parte local substituída; domínio de provedor público (gmail.com, outlook.com…) preservado;
-  domínio corporativo substituído deterministicamente por um nome fictício, mantendo o sufixo (`com.br`,
-  `gov.br`…). A parte local substituta segue o estilo da original (separador e dígitos no fim) e a
+  domínio corporativo substituído deterministicamente por um nome fictício, mantendo o sufixo se ele estiver
+  nas listas embutidas (`com.br`, `gov.br`, `com`…); qualquer outro vira `com`, porque pode ser um dado pessoal
+  posto ali pela consulta. A parte local substituta segue o estilo da original (separador e dígitos no fim) e a
   etiqueta depois do `+` é descartada: endereços que só diferem por ela (`joao+promo@…` e `joao@…`)
   recebem o mesmo substituto. O domínio corporativo é sorteado pelo domínio inteiro, então todos os
   endereços de uma empresa ficam com o mesmo domínio fictício. Um domínio fictício pode coincidir com um
@@ -272,8 +273,9 @@ não pega nomes; NER é v2). O mesmo vale para o valor recusado numa coluna clas
 fosse varrido, uma expressão como `CONCAT(Nome, ' a@b.com') AS Nome` faria o nome sair junto do e-mail trocado.
 Para varrer uma coluna assim, é preciso configurá-la com `varrer`.
 
-Limite conhecido, também com `Bloquear`: o substituto de um e-mail preserva o final do domínio, e uma expressão
-como `CONCAT('a@b.', Nome) AS Email` faz sair ali um nome de uma só palavra.
+Limite conhecido, também com `Bloquear`: o substituto de um e-mail preserva o final do domínio quando ele é
+conhecido. `CONCAT('a@b.', Nome) AS Email` não faz o nome sair, mas um trecho igual a um final conhecido sai (`io`,
+de "Mario"), e um `CASE` que escolhe entre `a@b.com` e `a@b.net` responde sim ou não sobre o dado.
 
 Detectores e transformadores são **extensíveis**: o consumidor registra tipos próprios.
 

@@ -42,6 +42,15 @@ public sealed class TextScannerTests : IDisposable
         Assert.Equal($"{DocumentSamples.MaskCpf(substitute)} e {substitute}", result);
     }
 
+    [Fact]
+    public void EmailDeSufixoDesconhecido_EhTrocadoSemOSufixo()
+    {
+        string substitute = Sub(DocumentType.Email, "a@b.Souza");
+
+        Assert.EndsWith(".com", substitute, StringComparison.Ordinal);
+        Assert.Equal($"veja {substitute} ok", _scanner.Scan("veja a@b.Souza ok"));
+    }
+
     [Theory]
     [InlineData("texto sem documento nenhum")]
     [InlineData("pedido 42 entregue em 12/03/2024 por R$ 1.234,56")]

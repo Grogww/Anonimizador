@@ -13,6 +13,7 @@ public sealed class EmbeddedListsTests
         { "sobrenomes.txt", 200 },
         { "provedores-email.txt", 20 },
         { "sufixos-dominio.txt", 15 },
+        { "sufixos-simples.txt", 20 },
         { "dominio-inicios.txt", 40 },
         { "dominio-finais.txt", 25 },
     };
@@ -57,12 +58,24 @@ public sealed class EmbeddedListsTests
     {
         IEnumerable<string> domains = EmbeddedLists.PublicEmailProviders
             .Concat(EmbeddedLists.DomainSuffixes)
+            .Concat(EmbeddedLists.SingleLabelSuffixes)
             .Concat(EmbeddedLists.DomainStarts)
             .Concat(EmbeddedLists.DomainEndings);
 
         Assert.All(domains, domain => Assert.Matches(@"^[a-z0-9]+(\.[a-z0-9]+)*$", domain));
         Assert.All(EmbeddedLists.PublicEmailProviders, domain => Assert.Contains('.', domain));
         Assert.All(EmbeddedLists.DomainSuffixes, suffix => Assert.Contains('.', suffix));
+        Assert.All(EmbeddedLists.SingleLabelSuffixes, suffix => Assert.DoesNotContain('.', suffix));
+    }
+
+    /// <summary>O sufixo conhecido sai em claro no substituto do e-mail: não pode ser também um nome.</summary>
+    [Fact]
+    public void SufixosSimples_NenhumEhNome()
+    {
+        IEnumerable<string> names = EmbeddedLists.MaleGivenNames.Concat(EmbeddedLists.FemaleGivenNames).Concat(EmbeddedLists.Surnames);
+
+        Assert.DoesNotContain(names, name =>
+            EmbeddedLists.SingleLabelSuffixes.Contains(TextNormalization.RemoveDiacritics(name).ToLowerInvariant()));
     }
 
     [Fact]

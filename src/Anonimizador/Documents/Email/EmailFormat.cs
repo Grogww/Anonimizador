@@ -15,8 +15,12 @@ namespace Anonimizador.Documents.Email;
 /// letras.
 /// </para>
 /// <para>
-/// O domínio de provedores públicos é preservado; o de empresas é substituído, mantendo o sufixo
-/// (<c>com.br</c>, <c>gov.br</c>…). A parte local substituta segue o estilo da original: o mesmo separador
+/// O domínio de provedores públicos é preservado; o de empresas é substituído, mantendo o sufixo se ele estiver
+/// nas listas embutidas (<c>com.br</c>, <c>gov.br</c>, <c>com</c>…). Qualquer outro vira
+/// <see cref="FallbackSuffix"/>: numa consulta como <c>'a@b.' || Nome AS Email</c>, o sufixo é um dado pessoal.
+/// </para>
+/// <para>
+/// A parte local substituta segue o estilo da original: o mesmo separador
 /// e a mesma quantidade de dígitos no fim (<c>joao.silva87</c> ⇒ <c>maria.souza12</c>). A etiqueta depois do
 /// <c>+</c> não entra na chave nem na saída.
 /// </para>
@@ -28,6 +32,9 @@ internal static class EmailFormat
 
     /// <summary>Tamanho máximo do domínio.</summary>
     public const int MaxDomainLength = 253;
+
+    /// <summary>O sufixo que entra no lugar de um desconhecido.</summary>
+    public const string FallbackSuffix = "com";
 
     private static readonly SearchValues<char> LocalPartChars =
         SearchValues.Create("abcdefghijklmnopqrstuvwxyz0123456789._%+-");
@@ -84,6 +91,7 @@ internal static class EmailFormat
             key,
             domainName,
             suffix,
+            IsKnownSuffix(suffix) ? suffix : FallbackSuffix,
             EmbeddedLists.PublicEmailProviders.Contains(domain),
             separator,
             trailingDigits,
@@ -150,12 +158,12 @@ internal static class EmailFormat
         }
         else
         {
-            if (string.IsNullOrEmpty(domainName) || !TrySplitDomain(domainName + "." + original.DomainSuffix, out _, out _))
+            if (string.IsNullOrEmpty(domainName) || !TrySplitDomain(domainName + "." + original.SubstituteSuffix, out _, out _))
             {
                 throw new ArgumentException("O domínio substituto não é válido.", nameof(domainName));
             }
 
-            domain = domainName + "." + original.DomainSuffix;
+            domain = domainName + "." + original.SubstituteSuffix;
         }
 
         string address = localPart + "@" + domain;
@@ -173,6 +181,9 @@ internal static class EmailFormat
         && local[0] != '.'
         && local[^1] != '.'
         && !local.Contains("..", StringComparison.Ordinal);
+
+    private static bool IsKnownSuffix(string suffix) =>
+        EmbeddedLists.SingleLabelSuffixes.Contains(suffix) || EmbeddedLists.DomainSuffixes.Contains(suffix);
 
     private static bool TrySplitDomain(string domain, [NotNullWhen(true)] out string? name, [NotNullWhen(true)] out string? suffix)
     {

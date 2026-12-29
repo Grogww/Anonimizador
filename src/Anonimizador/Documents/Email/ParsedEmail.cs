@@ -8,6 +8,7 @@ internal sealed class ParsedEmail
         string localPart,
         string domainName,
         string domainSuffix,
+        string substituteSuffix,
         bool isPublicProvider,
         char? separator,
         int trailingDigits,
@@ -18,6 +19,7 @@ internal sealed class ParsedEmail
         LocalPart = localPart;
         DomainName = domainName;
         DomainSuffix = domainSuffix;
+        SubstituteSuffix = substituteSuffix;
         IsPublicProvider = isPublicProvider;
         Separator = separator;
         TrailingDigits = trailingDigits;
@@ -38,8 +40,16 @@ internal sealed class ParsedEmail
     /// </summary>
     public string DomainName { get; }
 
-    /// <summary>O sufixo do domínio, preservado (<c>com.br</c>, <c>gov.br</c>, <c>com</c>…).</summary>
+    /// <summary>
+    /// O sufixo do domínio como chegou (<c>com.br</c>, <c>gov.br</c>, <c>com</c>…). Pode não existir e conter um
+    /// dado pessoal: não vai para a saída, que usa <see cref="SubstituteSuffix"/>.
+    /// </summary>
     public string DomainSuffix { get; }
+
+    /// <summary>
+    /// O sufixo do domínio substituto: o original, se for conhecido, ou <see cref="EmailFormat.FallbackSuffix"/>.
+    /// </summary>
+    public string SubstituteSuffix { get; }
 
     /// <summary>O domínio completo, em minúsculas.</summary>
     public string Domain => DomainName + "." + DomainSuffix;
