@@ -206,12 +206,13 @@ Por ação: `Pass` vai direto ao reader original (inclusive os getters tipados);
 ler o original; `Transform` usa o primeiro transformador que aceitar o valor; `Scan` passa pelo
 `TextScanner` (ver `Detection`). Metadados e tipos CLR passam intactos.
 
-Um texto que nenhum transformador aceita passa pelo `TextScanner`, nas duas políticas; se algo foi trocado, sai o
-texto com a troca e o resto como está. Sem nenhuma troca, ou se o valor não é texto, `Pass` o deixa passar como
-está (decisão provisória) e `Block` devolve `DBNull`. Texto vazio ou só com espaços passa nas duas. Um valor
+Com `Block`, um valor que nenhum transformador aceita vira sempre `DBNull`, sem varredura: ela só troca o que
+detecta, e bastaria a consulta juntar um e-mail ao nome para o resto sair em claro. Com `Pass`, o texto recusado
+passa pelo `TextScanner` e sai com as trocas, se houver, e o resto como está; se o valor não é texto, passa como
+está (decisão provisória). Texto vazio ou só com espaços passa nas duas. Um valor
 aceito cujo substituto não cabe no tipo da coluna (um CPF válido numa coluna `int`) sai como `DBNull`, para que
 um documento válido nunca saia intacto. As regras ficam em
-`AnonymizingDataReader.Transform` e `Refused`.
+`AnonymizingDataReader.Transform`, `BlocksRefused` e `Refused`.
 
 ### `Detection`
 

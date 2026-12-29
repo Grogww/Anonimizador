@@ -20,10 +20,10 @@ namespace Anonimizador.Data;
 /// <item><description>passar: todos os métodos vão direto ao reader original;</description></item>
 /// <item><description>bloquear: o valor é <see cref="DBNull"/>, sem ler o original;</description></item>
 /// <item><description>
-/// transformar: o substituto do primeiro transformador que aceitar o valor. Um texto que nenhum aceita é
-/// varrido como texto livre; sem nada a trocar, o valor passa como está ou, com
-/// <see cref="UnclassifiedBehavior.Block"/>, vira <see cref="DBNull"/>. Um valor aceito cujo substituto não
-/// cabe no tipo da coluna também vira <see cref="DBNull"/> (ver <see cref="Resolve"/>);
+/// transformar: o substituto do primeiro transformador que aceitar o valor. Um valor que nenhum aceita vira
+/// <see cref="DBNull"/> com <see cref="UnclassifiedBehavior.Block"/>; senão, é varrido como texto livre ou
+/// passa como está. Um valor aceito cujo substituto não cabe no tipo da coluna também vira
+/// <see cref="DBNull"/> (ver <see cref="Resolve"/>);
 /// </description></item>
 /// <item><description>varrer: o texto passa pelo <see cref="ITextScanner"/>.</description></item>
 /// </list>
@@ -364,16 +364,17 @@ internal sealed class AnonymizingDataReader : DbDataReader, IDbColumnSchemaGener
     /// <summary>O valor anonimizado de uma coluna que não é passada, calculado uma vez por linha.</summary>
     /// <remarks>
     /// <para>
-    /// Texto que nenhum transformador aceita (<c>CPF: 123.456.789-09</c>): passa pelo
-    /// <see cref="ITextScanner"/>, e se algum trecho foi trocado sai o texto com a troca, nas duas políticas.
-    /// O resto do texto fica como está, inclusive um nome, que a varredura não detecta.
+    /// Valor que nenhum transformador aceita, com <see cref="UnclassifiedBehavior.Block"/>: vira sempre
+    /// <see cref="DBNull"/>, sem varredura. A varredura só troca o que detecta, e o resto sairia em claro:
+    /// bastaria a consulta juntar um e-mail ao nome (<c>CONCAT(Nome, ' a@b.com') AS Nome</c>).
     /// </para>
     /// <para>
-    /// Valor recusado sem nenhuma troca (CPF com DV errado, número recusado, tipo que não se converte): com
-    /// <see cref="UnclassifiedBehavior.Pass"/>, passa como está (decisão provisória D2 do plano da etapa 6);
-    /// com <see cref="UnclassifiedBehavior.Block"/>, vira <see cref="DBNull"/>. Texto vazio ou só com espaços
-    /// não tem o que proteger e passa nas duas.
+    /// Com <see cref="UnclassifiedBehavior.Pass"/>, o texto recusado (<c>CPF: 123.456.789-09</c>) passa pelo
+    /// <see cref="ITextScanner"/> e sai com as trocas, se houver; o resto fica como está, inclusive um nome,
+    /// que a varredura não detecta. Os demais valores recusados (número, tipo que não se converte) passam como
+    /// estão (decisão provisória D2 do plano da etapa 6).
     /// </para>
+    /// <para>Texto vazio ou só com espaços não tem o que proteger e passa nas duas políticas.</para>
     /// <para>
     /// Valor aceito cujo substituto não cabe no tipo da coluna (um CPF válido numa coluna <see cref="int"/>):
     /// vira <see cref="DBNull"/> (D6). Devolver o original entregaria um documento válido intacto.
@@ -433,19 +434,26 @@ internal sealed class AnonymizingDataReader : DbDataReader, IDbColumnSchemaGener
             return raw;
         }
 
+        if (BlocksRefused)
+        {
+            return DBNull.Value;
+        }
+
         // Sem nenhuma troca, a varredura devolve a mesma instância.
         string scanned = _context.Scanner.Scan(text);
         if (ReferenceEquals(scanned, text))
         {
-            return Refused(raw);
+            return raw;
         }
 
         return ValueCodec.TryDecode(scanned, raw, out object result) ? result : DBNull.Value;
     }
 
-    /// <summary>O destino de um valor de coluna classificada em que nada foi reconhecido.</summary>
-    private object Refused(object raw) =>
-        _context.Classifier.Unclassified == UnclassifiedBehavior.Block ? DBNull.Value : raw;
+    /// <summary>Se um valor que nenhum transformador da coluna aceita sai como <see cref="DBNull"/>.</summary>
+    private bool BlocksRefused => _context.Classifier.Unclassified == UnclassifiedBehavior.Block;
+
+    /// <summary>O destino de um valor recusado que não é texto.</summary>
+    private object Refused(object raw) => BlocksRefused ? DBNull.Value : raw;
 
     private object Scan(object raw) => raw switch
     {

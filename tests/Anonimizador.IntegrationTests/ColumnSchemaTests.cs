@@ -21,7 +21,7 @@ public abstract class ColumnSchemaTests(TestDatabase database)
         return [.. schema.Select(Describe)];
     }
 
-    protected string AppendEmpty(string column) => database.AppendEmpty(column);
+    protected string AppendEmpty(string column) => database.Append(column, string.Empty);
 
     private static string Describe(DbColumn column)
     {

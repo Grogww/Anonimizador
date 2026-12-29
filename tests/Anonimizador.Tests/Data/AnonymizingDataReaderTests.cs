@@ -150,12 +150,10 @@ public sealed class AnonymizingDataReaderTests : IDisposable
         AssertRefused("Cpf", value.ToCharArray());
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void DocumentoDentroDeTexto_ETrocadoEORestoFica(bool block)
+    [Fact]
+    public void DocumentoDentroDeTexto_ComPass_ETrocadoEORestoFica()
     {
-        UnclassifiedBehavior behavior = block ? UnclassifiedBehavior.Block : UnclassifiedBehavior.Pass;
+        UnclassifiedBehavior behavior = UnclassifiedBehavior.Pass;
         const string Email = "maria.souza@empresa.com";
         string cpf = Expected(DocumentType.Cpf, MaskedCpf);
 
@@ -165,6 +163,34 @@ public sealed class AnonymizingDataReaderTests : IDisposable
 
         // Limite conhecido: a varredura não detecta nomes.
         Assert.Equal($"Maria Souza, CPF {cpf}", ReadSingle("Nome", $"Maria Souza, CPF {MaskedCpf}", behavior));
+    }
+
+    [Theory]
+    [InlineData("Nome", "Maria Souza a@b.com")]
+    [InlineData("Cpf", "123.456.789 a@b.com")]
+    [InlineData("Nome", "Maria Souza, CPF " + MaskedCpf)]
+    [InlineData("Cpf", "CPF: " + MaskedCpf)]
+    [InlineData("Email", "Contato maria.souza@empresa.com")]
+    public void TextoRecusado_ComBlock_ViraNuloMesmoComAlgoATrocar(string column, string value)
+    {
+        // Com Pass a varredura troca algo: sem isso, o caso não provaria nada.
+        Assert.NotEqual(value, ReadSingle(column, value, UnclassifiedBehavior.Pass));
+
+        foreach (SchemaMode schema in new[] { SchemaMode.Native, SchemaMode.Missing })
+        {
+            Assert.Same(DBNull.Value, ReadSingle(column, value, UnclassifiedBehavior.Block, schema: schema));
+            Assert.Same(DBNull.Value, ReadSingle(column, value.ToCharArray(), UnclassifiedBehavior.Block, schema: schema));
+        }
+    }
+
+    [Fact]
+    public void ScanColumn_ComBlock_VarreOTextoDaColunaComNomeDeDocumento()
+    {
+        var rules = new ColumnRuleSet([ColumnRule.Scan("Clientes.Cpf")]);
+
+        Assert.Equal(
+            $"CPF: {Expected(DocumentType.Cpf, MaskedCpf)}",
+            ReadSingle("Cpf", $"CPF: {MaskedCpf}", UnclassifiedBehavior.Block, rules));
     }
 
     [Theory]
@@ -199,7 +225,7 @@ public sealed class AnonymizingDataReaderTests : IDisposable
         string expected = $"CPF: {Expected(DocumentType.Cpf, MaskedCpf)}";
 
         Assert.Equal(expected, ReadSingle("Codigo", $"CPF: {MaskedCpf}", UnclassifiedBehavior.Pass, rules));
-        Assert.Equal(expected, ReadSingle("Codigo", $"CPF: {MaskedCpf}", UnclassifiedBehavior.Block, rules));
+        Assert.Same(DBNull.Value, ReadSingle("Codigo", $"CPF: {MaskedCpf}", UnclassifiedBehavior.Block, rules));
         AssertRefused("Codigo", "123.456.789-00", rules);
         AssertRefused("Codigo", 12345678909d, rules);
     }
@@ -402,10 +428,10 @@ public sealed class AnonymizingDataReaderTests : IDisposable
         Assert.Same(DBNull.Value, ReadSingle(column, value, UnclassifiedBehavior.Block, rules));
     }
 
-    private object ReadSingle(string column, object value, UnclassifiedBehavior behavior, ColumnRuleSet? rules = null)
+    private object ReadSingle(string column, object value, UnclassifiedBehavior behavior, ColumnRuleSet? rules = null, SchemaMode schema = SchemaMode.Native)
     {
         DataTable table = Tables.Create("Clientes", [(column, value.GetType())], [value]);
-        using var reader = new AnonymizingDataReader(new TestReader(SchemaMode.Native, table), Context(rules, behavior));
+        using var reader = new AnonymizingDataReader(new TestReader(schema, table), Context(rules, behavior));
         Assert.True(reader.Read());
         object result = reader.GetValue(0);
         Assert.Equal(result is DBNull, reader.IsDBNull(0));

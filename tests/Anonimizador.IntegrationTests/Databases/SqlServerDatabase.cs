@@ -12,7 +12,7 @@ public sealed class SqlServerDatabase : ContainerDatabase<MsSqlContainer>
 
     public override bool InformsOrigin(CommandBehavior behavior) => behavior.HasFlag(CommandBehavior.KeyInfo);
 
-    public override string AppendEmpty(string column) => $"{column} + ''";
+    public override string Append(string expression, string text) => $"{expression} + '{text}'";
 
     public override string FirstNineDigits(string column) => $"LEFT({column}, 9)";
 

@@ -132,6 +132,9 @@ public sealed class AnonymizerBuilder
     /// <remarks>
     /// Com <see cref="UnclassifiedPolicy.Block"/>, a regra só se aplica quando o provedor informa a origem da
     /// coluna: a varredura não reconhece nomes de pessoas nem altera números, e um alias poderia expô-los.
+    /// Serve também para uma coluna com nome de documento que guarda texto em volta dele
+    /// (<c>CPF: 123.456.789-09</c>), que sem a regra sairia como <see cref="DBNull"/>; o resto do texto sai em
+    /// claro.
     /// Uma regra com schema exige que o provedor o informe (SqlClient e SQLite não informam).
     /// </remarks>
     /// <exception cref="ArgumentException">Coluna inválida ou já configurada.</exception>
