@@ -1,6 +1,12 @@
 namespace Anonimizador;
 
 /// <summary>O que fazer com as colunas que nenhuma regra nem a heurística por nome classificou.</summary>
+/// <remarks>
+/// Vale também para o valor de uma coluna classificada que não é do tipo dela (um CPF com dígito verificador
+/// errado, por exemplo). Se for texto, ele é antes varrido, e com algum dado pessoal trocado sai o texto com a
+/// troca, com o resto como está. Sem nenhuma troca, passa como está com <see cref="Pass"/> e sai como
+/// <see cref="DBNull"/> com <see cref="Block"/>. Texto vazio ou só com espaços passa nas duas.
+/// </remarks>
 public enum UnclassifiedPolicy
 {
     /// <summary>
