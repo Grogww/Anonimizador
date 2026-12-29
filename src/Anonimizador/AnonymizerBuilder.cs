@@ -94,6 +94,18 @@ public sealed class AnonymizerBuilder
     /// <param name="column"><c>coluna</c>, <c>tabela.coluna</c> ou <c>schema.tabela.coluna</c>.</param>
     /// <param name="type">Um de <see cref="PersonalDataTypes"/> ou o de um transformador próprio (ver <see cref="AddTransformer"/>).</param>
     /// <returns>Este builder.</returns>
+    /// <remarks>
+    /// <para>
+    /// Regras com tabela dependem de o provedor informar a origem da coluna. SqlClient e Npgsql só a informam
+    /// quando a consulta é executada com <see cref="System.Data.CommandBehavior.KeyInfo"/>; sem isso, só a
+    /// regra com o nome da coluna no resultado se aplica.
+    /// </para>
+    /// <para>
+    /// Se o provedor informa a tabela mas não o schema (SqlClient, SQLite), <c>schema.tabela.coluna</c> vale
+    /// para a tabela de mesmo nome em qualquer schema. Se houver regras de tipos diferentes para ela em
+    /// schemas distintos, a coluna sai como <see cref="DBNull"/>.
+    /// </para>
+    /// </remarks>
     /// <exception cref="ArgumentException">Coluna inválida, já configurada, ou tipo vazio.</exception>
     /// <exception cref="InvalidOperationException"><see cref="Build"/> já foi chamado.</exception>
     public AnonymizerBuilder TransformColumn(string column, string type)
@@ -108,7 +120,7 @@ public sealed class AnonymizerBuilder
     /// <remarks>
     /// Quando o provedor informa a origem da coluna, a regra só se aplica pela origem, nunca pelo alias. Sem
     /// origem, vale o nome no resultado, exceto com <see cref="UnclassifiedPolicy.Block"/>, em que a regra
-    /// não se aplica.
+    /// não se aplica. Uma regra com schema exige que o provedor o informe (SqlClient e SQLite não informam).
     /// </remarks>
     /// <exception cref="ArgumentException">Coluna inválida ou já configurada.</exception>
     /// <exception cref="InvalidOperationException"><see cref="Build"/> já foi chamado.</exception>
@@ -120,6 +132,7 @@ public sealed class AnonymizerBuilder
     /// <remarks>
     /// Com <see cref="UnclassifiedPolicy.Block"/>, a regra só se aplica quando o provedor informa a origem da
     /// coluna: a varredura não reconhece nomes de pessoas nem altera números, e um alias poderia expô-los.
+    /// Uma regra com schema exige que o provedor o informe (SqlClient e SQLite não informam).
     /// </remarks>
     /// <exception cref="ArgumentException">Coluna inválida ou já configurada.</exception>
     /// <exception cref="InvalidOperationException"><see cref="Build"/> já foi chamado.</exception>

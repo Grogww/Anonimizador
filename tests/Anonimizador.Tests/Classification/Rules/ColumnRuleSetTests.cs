@@ -65,6 +65,36 @@ public sealed class ColumnRuleSetTests
     }
 
     [Fact]
+    public void SchemaNaoInformado_TransformacaoComSchemaCasaPelaTabela_EVenceAsMaisGerais()
+    {
+        // SqlClient e SQLite informam a tabela, mas não o schema.
+        var rules = new ColumnRuleSet([ColumnRule.Transform("dbo.Clientes.campo", "cpf"), ColumnRule.Ignore("Clientes.campo")]);
+
+        Assert.Equal("cpf", Match(rules, Origin("campo", "clientes", null))?.Type);
+        Assert.Equal("cpf", Match(rules, Origin("campo", "clientes", " ", alias: "x"))?.Type);
+        Assert.Null(Match(rules, Origin("campo", "Pedidos", null)));
+        Assert.Equal(ColumnRuleKind.Ignore, Match(rules, Origin("campo", "Clientes", "auditoria"))?.Kind);
+    }
+
+    [Fact]
+    public void SchemaNaoInformado_IgnorarEVarrerComSchema_NaoCasam()
+    {
+        var rules = new ColumnRuleSet([ColumnRule.Ignore("dbo.Clientes.a"), ColumnRule.Scan("dbo.Clientes.b")]);
+
+        Assert.Null(Match(rules, Origin("a", "Clientes", null)));
+        Assert.Null(Match(rules, Origin("b", "Clientes", null)));
+    }
+
+    [Fact]
+    public void SchemaETabelaNaoInformados_RegraComSchema_NaoCasa()
+    {
+        var rules = new ColumnRuleSet([ColumnRule.Transform("dbo.Clientes.campo", "cpf")]);
+
+        Assert.Null(Match(rules, Origin("campo", null, null)));
+        Assert.Null(Match(rules, new ColumnInfo(0, "campo", typeof(string))));
+    }
+
+    [Fact]
     public void SemRegra_DevolveFalso()
     {
         Assert.False(ColumnRuleSet.Empty.TryMatch(Origin("cpf", "Clientes", "dbo"), out ColumnRule? rule));

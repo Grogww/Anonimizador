@@ -9,7 +9,10 @@ namespace Anonimizador.Classification;
 /// <remarks>
 /// <para>A primeira etapa que se aplica decide:</para>
 /// <list type="number">
-/// <item><description>regra explícita (<see cref="ColumnRuleSet"/>): transformar, ignorar ou varrer;</description></item>
+/// <item><description>
+/// regra explícita (<see cref="ColumnRuleSet"/>): transformar, ignorar ou varrer; se for ambígua por falta do
+/// schema, bloquear, com qualquer política;
+/// </description></item>
 /// <item><description>chave interna (<see cref="InternalKeyGuard"/>): passa;</description></item>
 /// <item><description>
 /// nome da coluna (<see cref="ColumnNameHeuristic"/>), primeiro o de origem e depois o alias: transformar;
@@ -89,6 +92,11 @@ internal sealed class ColumnClassifier
     public ColumnDecision Classify(ColumnInfo column)
     {
         ArgumentNullException.ThrowIfNull(column);
+
+        if (_rules.IsAmbiguous(column))
+        {
+            return ColumnDecision.Of(column, ColumnAction.Block, ClassificationReason.Explicit);
+        }
 
         bool nameIsTrusted = Unclassified != UnclassifiedBehavior.Block || column.HasOrigin;
 
