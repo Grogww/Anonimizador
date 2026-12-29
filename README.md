@@ -63,10 +63,20 @@ while (reader.Read())
     Console.WriteLine($"{reader["IdCliente"]} {reader["Nome"]} {reader["Cpf"]} {reader["Email"]}");
 ```
 
-`Wrap` aceita qualquer `DbDataReader` (SQL Server, PostgreSQL, SQLite, MySQL…) e devolve outro
-`DbDataReader`. Por isso ele funciona com ADO.NET, com o `ExecuteReader` do Dapper e com qualquer código que
-leia um reader. As colunas são reconhecidas pelo nome. Nesse exemplo
-não há nenhuma configuração.
+`Wrap` aceita qualquer `DbDataReader` e devolve outro `DbDataReader`. Por isso ele funciona com ADO.NET, com o
+`ExecuteReader` do Dapper e com qualquer código que leia um reader. As colunas são reconhecidas pelo nome.
+Nesse exemplo não há nenhuma configuração. Se quem escreve a consulta não é de confiança, como um LLM, use a
+[configuração para LLM](https://github.com/Grogww/Anonimizador#uso-com-llm-mcp).
+
+### Bancos
+
+Há testes de integração com **SQL Server** (`Microsoft.Data.SqlClient`), **PostgreSQL** (`Npgsql`) e
+**SQLite** (`Microsoft.Data.Sqlite`). Os demais provedores ADO.NET devem funcionar, mas não foram testados e
+não há garantia: o que muda entre eles é o que informam sobre a origem de cada coluna.
+
+No PostgreSQL, nomes criados sem aspas viram minúsculas: `NomeCliente` chega como `nomecliente`, uma palavra
+só, e não é reconhecido; com a política padrão, o nome real sai. Com nomes assim, configure as colunas
+explicitamente. `nome_cliente` é reconhecido.
 
 ## Como funciona
 
@@ -81,7 +91,7 @@ DbDataReader ─► classifica as colunas (uma vez por resultado) ─► transfo
 | CNPJ | Só a raiz (8 posições) é cifrada; a ordem (`0001`) é preservada | Matriz e filiais continuam com a mesma raiz. O CNPJ alfanumérico continua alfanumérico |
 | Nome, e-mail | HMAC-SHA256 escolhendo entradas de dicionários embutidos | Não servem de chave de junção, então uma colisão rara é aceitável |
 | Chaves internas | Passam intactas (`Id`, `IdCliente`, PKs e FKs inteiras, GUIDs) | São elas que mantêm as relações do banco |
-| Texto livre | Varredura de CPF, CNPJ, e-mail e telefone com DDD | Só troca trechos com verificadores válidos; datas, valores e CEP ficam |
+| Texto livre | Varredura de CPF, CNPJ, e-mail e telefone com DDD | Só troca documentos com verificadores válidos, e-mails e telefones; datas, valores e CEP ficam |
 
 O formato de cada valor é reaplicado: com ou sem máscara, texto ou número, com os zeros à esquerda.
 
@@ -134,6 +144,54 @@ using var anonymizer = new AnonymizerBuilder()
 Com `UnclassifiedPolicy.Pass` (o padrão), as colunas de texto não reconhecidas são varridas e as demais
 passam. Com `Block`, só saem as chaves internas, as colunas classificadas e as configuradas; o resto sai
 como `DBNull`.
+
+As regras dependem de o provedor informar a origem da coluna (tabela e nome real). O SQLite a informa por
+padrão; o SqlClient e o Npgsql, só com `ExecuteReader(CommandBehavior.KeyInfo)`. Sem a origem:
+
+- regras com tabela (`tabela.coluna`, `schema.tabela.coluna`) não se aplicam;
+- com `Block`, `IgnoreColumn` e `ScanColumn` também não, porque o nome pode ser um alias.
+
+O SqlClient e o SQLite não informam o schema. Neles, `TransformColumn` com schema vale para a tabela de mesmo
+nome em qualquer schema, e `IgnoreColumn` e `ScanColumn` com schema não se aplicam: use `tabela.coluna`.
+
+### Uso com LLM (MCP)
+
+Quando o LLM escreve a consulta, ele também escolhe os aliases e as expressões. Use `Block` com `KeyInfo`:
+
+```csharp
+using var anonymizer = new AnonymizerBuilder()
+    .UseKeyFromEnvironment("ANONIMIZADOR_CHAVE")
+    .WithUnclassifiedPolicy(UnclassifiedPolicy.Block)
+    .Build();
+
+using var command = new SqlCommand(
+    "SELECT IdPedido, IdCliente, CpfCliente, CpfCliente AS IdX, LEFT(CpfCliente, 3) AS Inicio, Observacao " +
+    "FROM Pedidos WHERE IdPedido = 10", connection);
+using var reader = anonymizer.Wrap(command.ExecuteReader(CommandBehavior.KeyInfo));
+
+while (reader.Read())
+    for (var i = 0; i < reader.VisibleFieldCount; i++)
+        Console.WriteLine($"{reader.GetName(i)}: {(reader.IsDBNull(i) ? "NULL" : reader.GetValue(i))}");
+```
+
+A mesma consulta no SQL Server, com três configurações (em negrito, o dado real que vazou):
+
+| Coluna | `Block` + `KeyInfo` | `Block` sem `KeyInfo` | `Pass` sem `KeyInfo` |
+|---|---|---|---|
+| `IdPedido` | `10` | `NULL` | `10` |
+| `IdCliente` | `1` | `NULL` | `1` |
+| `CpfCliente` | `680.133.296-15` | `680.133.296-15` | `680.133.296-15` |
+| `IdX` | `680.133.296-15` | `NULL` | **`529.982.247-25`** |
+| `Inicio` | `NULL` | `NULL` | **`529`** |
+| `Observacao` | `NULL` | `NULL` | **`Entregar para Maria`** |
+
+- **Sem `KeyInfo`, os IDs saem `NULL`** no SqlClient e no Npgsql, porque nada prova que `IdCliente` não é um
+  alias. As exceções são os GUIDs e, no SQL Server, as colunas identity.
+- **O SqlClient acrescenta a chave primária** como coluna oculta quando ela não está no `SELECT`. Ela conta em
+  `FieldCount`, mas não em `VisibleFieldCount`; por isso o laço usa o segundo.
+- **Expressões e agregados saem `NULL`**, inclusive `COUNT(*)`, a menos que o nome no resultado seja de um dado
+  pessoal (`UPPER(Nome) AS Nome`): nesse caso o valor é transformado.
+- **`Block` não elimina todos os riscos.** Veja [Segurança e LGPD](https://github.com/Grogww/Anonimizador#segurança-e-lgpd).
 
 ### Tipo próprio
 
@@ -211,7 +269,9 @@ Como o resultado é determinístico, rodar o script em cada tabela mantém os CP
 ## Casos de uso
 
 - **MCP SQL somente leitura para LLMs:** o servidor MCP envolve o reader antes de devolver o resultado. O LLM
-  vê dados com formato real, faz `JOIN`s e agrupa por cliente sem ver um único CPF verdadeiro.
+  vê dados com formato real e faz `JOIN`s e agrupa por cliente com os valores fictícios. Use a
+  [configuração para LLM](https://github.com/Grogww/Anonimizador#uso-com-llm-mcp) e veja os limites em
+  [Segurança e LGPD](https://github.com/Grogww/Anonimizador#segurança-e-lgpd).
 - **Base de teste e homologação:** uma cópia da produção com dados pessoais trocados e relações intactas.
 - **Suporte e análise de dados:** consultas e exportações para quem precisa dos padrões, não das pessoas.
 - **Desenvolvimento local:** dados realistas para depurar sem levar dado pessoal para a máquina do
@@ -223,8 +283,8 @@ Como o resultado é determinístico, rodar o script em cada tabela mantém os CP
 |---|---|
 | Mesmo valor + mesma chave → mesmo substituto, entre tabelas, consultas e execuções | Não restaura os valores originais (planejado para a v1.x) |
 | CPF, CNPJ e telefone sem colisão (permutação) | Não encontra nomes nem endereços em texto livre |
-| Substitutos passam na validação de DV e mantêm o formato | Não trata valor inválido em coluna classificada: ele **passa como está** |
-| Chaves internas, metadados e tipos CLR intactos | Não reconhece pelo nome uma coluna renomeada por alias quando o provedor não informa `BaseColumnName` |
+| Substitutos passam na validação de DV e mantêm o formato | Não gera substituto para valor inválido em coluna classificada: o texto é varrido e, se nada for trocado, **passa como está** com `Pass` e sai como `DBNull` com `Block` |
+| Chaves internas (com `Block`, só se a origem for conhecida), metadados e tipos CLR intactos | Não reconhece uma coluna renomeada por alias quando o provedor não informa a origem: com `Pass`, o dado real **pode sair**; com `Block`, sai como `DBNull` |
 | Nenhuma chamada de rede; sem dependências além da BCL | Não lê JSON nem outros formatos além de `DbDataReader` e texto |
 | `Anonymizer` seguro para várias threads | O reader devolvido, como qualquer reader, não é |
 
@@ -246,8 +306,22 @@ Desempenho aproximado (BenchmarkDotNet, job curto, .NET 8, Intel Core i5-13450HX
   mesmo espaço de números. Não use os substitutos para nenhuma ação fora do ambiente anonimizado.
 - **No caso MCP, o LLM não deve filtrar por valores fictícios** (um `WHERE Cpf = ...` com o CPF que ele viu
   não encontra nada). Ele deve navegar pelas chaves internas, que passam intactas.
-- **Um CPF digitado com erro na base não é trocado**, porque não é um CPF válido. Ele chega ao destino como
-  está.
+- **Um CPF digitado com erro na base não é trocado**, porque não é um CPF válido. Com `Pass`, ele chega ao
+  destino como está. Com `Block`, sai como `DBNull`, e `GetString` ou `GetInt64` lançam exceção: confira antes
+  com `IsDBNull`.
+- **Expressões SQL geram colunas sem origem.** `LEFT`, `SUBSTRING` e `CONCAT` podem devolver pedaços ou o valor
+  inteiro. Com `Pass`, `LEFT(CpfCliente, 3)` devolve os dígitos reais; com `Block`, sai `DBNull`.
+- **Os filtros rodam no banco, sobre o dado real.** `WHERE Cpf LIKE '529%'` revela quem tem um CPF com esse
+  início, e consultas repetidas permitem descobrir o valor, com qualquer política. A biblioteca só vê o
+  resultado: quem precisa restringir as consultas é o servidor MCP.
+- **Nomes no meio de outro texto saem, inclusive com `Block`.** Na coluna `Nome`, o valor
+  `Maria Souza, CPF 529.982.247-25` vira `Maria Souza, CPF 680.133.296-15`. Uma consulta pode provocar isso de
+  propósito: `CONCAT(Nome, ' a@b.com') AS Nome` devolve o nome real, e o mesmo vale para um pedaço do CPF. No
+  MCP, restrinja também as expressões.
+- **No SQLite, `UNION` pode vazar até com `Block`:** o provedor informa só a origem do primeiro `SELECT`.
+  `SELECT Id … UNION ALL SELECT Cpf …` devolve o CPF real. No MCP, recuse `UNION` nesse banco.
+- **No PostgreSQL, a origem de uma coluna de view é a própria view.** Uma view que renomeia `cpf` para `id_x`
+  libera o valor até com `Block`. Configure essas colunas com `TransformColumn("view.id_x", …)`.
 
 A biblioteca reduz riscos, mas não substitui uma avaliação jurídica sobre o tratamento de dados pessoais.
 

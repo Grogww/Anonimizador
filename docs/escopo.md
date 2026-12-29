@@ -2,23 +2,25 @@
 
 ## Propósito
 
-Biblioteca .NET que **detecta e substitui dados pessoais** em dados estruturados e semiestruturados,
+Biblioteca .NET que **detecta e substitui dados pessoais** em resultados de banco de dados e em texto,
 **localmente e sem nenhuma chamada de rede**, gerando substitutos:
 
 - **válidos no formato** (um CPF fictício passa na validação de dígito verificador);
 - **determinísticos** (o mesmo CPF real resolve sempre para o mesmo CPF fictício — entre tabelas,
   consultas e execuções);
 - **sem colisão** nos identificadores pessoais usados para relacionar registros (dois CPFs reais distintos
-  nunca viram o mesmo CPF fictício);
-- **restauráveis**, quando o uso pedir: anonimizar antes do LLM e devolver os dados originais na resposta.
+  nunca viram o mesmo CPF fictício).
+
+A restauração (anonimizar antes do LLM e devolver os dados originais na resposta) está planejada para a v1.x.
 
 O resultado preserva a lógica e os relacionamentos dos dados, permitindo usá-los como base para LLMs e
-para processamento em massa sem expor dados pessoais.
+para processamento em massa com menos exposição de dados pessoais. Os limites estão em
+[Classificação de colunas](#classificação-de-colunas) e no README.
 
 ## Caso de uso motivador
 
-Consultar a estrutura e amostras de dados de um serviço por meio de um **MCP SQL somente leitura**, sem
-que nenhum dado pessoal chegue ao LLM:
+Consultar a estrutura e amostras de dados de um serviço por meio de um **MCP SQL somente leitura**,
+trocando os dados pessoais reconhecidos antes que cheguem ao LLM:
 
 ```
 LLM  ⇄  MCP SQL ReadOnly  ──(IDataReader)──►  AnonymizingDataReader  ──►  linhas anonimizadas
@@ -33,6 +35,9 @@ LLM  ⇄  MCP SQL ReadOnly  ──(IDataReader)──►  AnonymizingDataReader 
   e o LLM consegue relacionar os registros corretamente.
 - O LLM não filtra por valores fictícios (`WHERE cpf = '<fictício>'`); navega pelos IDs internos, que
   passam intactos.
+- O MCP usa `Bloquear` e executa a consulta com `CommandBehavior.KeyInfo`, porque quem escreve os aliases é o
+  LLM. Restringir as consultas é papel dele: os filtros rodam sobre o dado real, e `WHERE cpf LIKE '529%'`
+  permite inferir valores.
 
 Segundo uso-alvo da v1: um **script que anonimiza um banco de teste**, lendo cada tabela pelo
 `AnonymizingDataReader` e gravando os substitutos com `UPDATE`. Como os substitutos são determinísticos e
@@ -73,7 +78,7 @@ produto para usos mais amplos e para a publicação externa. O que não está na
 | 5. Classificação por coluna (`Classification`) | Concluída: regras explícitas por `schema.tabela.coluna`, proteção de chaves internas, heurística por nome, varredura de texto e política, decididas uma vez por resultado a partir do esquema |
 | 6. `IDataReader` e API mínima (`Data`, raiz) | Concluída: `AnonymizingDataReader` fechado por padrão (todos os membros de leitura sobrescritos, verificado por reflexão), tipo CLR e metadados preservados, `AnonymizerBuilder` de uso único, chave direta ou por variável de ambiente (Base64) |
 | 7. Detecção em texto livre (`Detection`) | Concluída: CPF, CNPJ numérico e alfanumérico, e-mail e telefone com DDD encontrados no texto e trocados pelo mesmo substituto da coluna; `Anonymizer.AnonymizeText` e detectores próprios (`ITextDetector`); varredura linear medida até 1 MB |
-| 8. Documentação e `0.x` | Não iniciada; a publicação no NuGet vem ao fim dela (o uso local, por referência de projeto ou pacote local, já é livre) |
+| 8. Documentação e `0.x` | Em andamento: README, workflow de release e `0.1.0-alpha.1` publicada no NuGet em 17/11/2026; testes de integração com SQL Server, PostgreSQL e SQLite. Falta a `0.1.0` |
 
 ### Depois da v1
 
@@ -96,6 +101,9 @@ produto para usos mais amplos e para a publicação externa. O que não está na
 | Coluna `cpf_cnpj`/`documento` | Tenta CPF e depois CNPJ; o tamanho do valor desambigua |
 | Entrada do reader | `DbDataReader` (todo provedor ADO.NET e o Dapper devolvem um); o tipo concreto do reader é interno |
 | Coluna bloqueada | Sai como `DBNull`, sem ler o original |
+| Coluna sem origem conhecida | Com `Bloquear`, o nome no resultado não a libera: nome de ID, `ignorar` e `varrer` não valem; identity, GUID e transformações, sim |
+| Valor recusado numa coluna classificada | O texto é varrido, nas duas políticas. Sem nenhuma troca, passa como está com `Passar` (provisório) e sai como `DBNull` com `Bloquear` |
+| Regra com schema quando o provedor não o informa | A transformação vale para a tabela de mesmo nome em qualquer schema; `ignorar` e `varrer` não se aplicam; tipos diferentes em schemas distintos bloqueiam a coluna |
 | Substituto que não cabe no tipo da coluna | Sai como `DBNull` (devolver o original entregaria um documento válido intacto) |
 | Chave na variável de ambiente | Base64 de ao menos 32 bytes |
 | Builder | Uso único e descartável; para outro anonimizador, outro builder com a mesma chave |
@@ -247,12 +255,22 @@ vence:
    encontrados (NER é v2): para colunas de texto sensíveis, a política `Bloquear` ou regras explícitas.
 5. **Política para o restante:** `Passar` (padrão) ou `Bloquear`.
 
-A origem informada pelo provedor (`BaseTableName`/`BaseColumnName`) vale mais que o alias. Pelo alias, só
-uma regra de transformação se aplica: um alias escrito na consulta nunca desliga a anonimização.
+A origem informada pelo provedor (`BaseTableName`/`BaseColumnName`) vale mais que o alias. Com a origem
+conhecida, um alias não desliga a anonimização: por ele, só uma regra de transformação ou a heurística se
+aplica. Sem ela, `Bloquear` não libera a coluna pelo nome, mas `Passar` pode liberar (`Cpf AS Id`). SqlClient e
+Npgsql só informam a origem com `CommandBehavior.KeyInfo`; expressões nunca têm origem.
+
+Dois casos vazam até com `Bloquear`, porque a origem informada não é a do dado:
+
+- **SQLite, `UNION`:** só a origem do primeiro `SELECT` é informada, e vale para as linhas de todos.
+- **PostgreSQL, view:** a origem é a própria view; se ela renomeia `cpf` para `id_x`, o valor passa como chave
+  interna. Contorno: uma regra de transformação para a coluna da view.
 
 Com `Bloquear`, nada que não tenha sido classificado como seguro sai: só passam as chaves internas e as
 colunas ignoradas por configuração, e o texto não classificado é bloqueado em vez de varrido (a varredura
-não pega nomes; NER é v2).
+não pega nomes; NER é v2). A exceção é o texto recusado numa coluna classificada: ele é varrido, e se algo for
+trocado o resto sai como está, inclusive um nome. Uma expressão pode provocar isso
+(`CONCAT(Nome, ' a@b.com') AS Nome`).
 
 Detectores e transformadores são **extensíveis**: o consumidor registra tipos próprios.
 
@@ -263,7 +281,7 @@ Detectores e transformadores são **extensíveis**: o consumidor registra tipos 
 - Build determinístico e SourceLink.
 - **Sem dependências de runtime além da BCL** (FF1 implementado sobre `System.Security.Cryptography.Aes`).
 - Testes: vetores oficiais do NIST para FF1; testes de propriedade (bijeção, determinismo entre execuções,
-  validade de DV, preservação de formato, restauração = identidade); benchmarks com BenchmarkDotNet.
+  validade de DV, preservação de formato); testes de integração com bancos reais; benchmarks com BenchmarkDotNet.
 - Aviso na documentação: a biblioteca reduz risco, mas não substitui avaliação jurídica sobre LGPD.
 
 ## Decisões em aberto
@@ -271,8 +289,9 @@ Detectores e transformadores são **extensíveis**: o consumidor registra tipos 
 - **Nome do pacote NuGet:** decidido: `Anonimizador` (livre no nuget.org), o mesmo do repositório e do
   namespace. O nome anterior, `AnonimizadorDotNet`, só continua nos rótulos de derivação de chave, que não
   mudam para não alterar os substitutos.
-- **Valor inválido numa coluna classificada** (CPF com DV errado, texto que não é do tipo): provisoriamente
-  passa como está, porque `NULL` quebraria e fragmentaria os dados. Risco: um CPF real digitado com erro
-  continua sendo dado pessoal e, no caso MCP, chegaria ao LLM. A decisão definitiva fica para o uso real.
+- **Valor inválido numa coluna classificada, com `Passar`** (CPF com DV errado, texto que não é do tipo): se a
+  varredura não trocar nada, provisoriamente passa como está, porque `NULL` quebraria e fragmentaria os dados.
+  Risco: um CPF real digitado com erro continua sendo dado pessoal. A decisão definitiva fica para o uso real.
+  Com `Bloquear`, usado no caso MCP, está decidido: sai como `DBNull`.
   Já o substituto que não cabe no tipo da coluna (um CPF válido numa coluna `int`) sai como `DBNull`: ali o
   original seria um documento válido.
