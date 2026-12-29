@@ -34,7 +34,8 @@ Anonimizador/
 ├─ src/
 │  └─ Anonimizador/                    ← a lib (único projeto publicado)
 ├─ tests/
-│  └─ Anonimizador.Tests/              ← unitários, vetores NIST, propriedades
+│  ├─ Anonimizador.Tests/              ← unitários, vetores NIST, propriedades
+│  └─ Anonimizador.IntegrationTests/   ← SQL Server, PostgreSQL e SQLite reais
 ├─ benchmarks/
 │  └─ Anonimizador.Benchmarks/         ← BenchmarkDotNet (console, não publicado)
 ├─ docs/
@@ -47,14 +48,15 @@ Anonimizador/
 
 **Pastas físicas, sem pastas virtuais.** No disco, os projetos ficam em `src/`, `tests/` e `benchmarks/`,
 porque `src/Directory.Build.props` aplica as configurações de pacote só ao que está em `src/`. Na solução
-(`.slnx`), os projetos ficam direto na raiz, sem *solution folders*: com três projetos, as pastas virtuais
+(`.slnx`), os projetos ficam direto na raiz, sem *solution folders*: com quatro projetos, as pastas virtuais
 só acrescentariam um nível vazio na árvore do Visual Studio.
 
 | Projeto | Papel | Publicado |
 |---|---|---|
 | `src/Anonimizador` | A biblioteca | Sim |
 | `tests/Anonimizador.Tests` | Testes de unidade, vetores oficiais do FF1 e testes de propriedade; acessa partes internas via `InternalsVisibleTo`; roda em `net8.0` e `net10.0` | Não |
-| `benchmarks/Anonimizador.Benchmarks` | Medir o custo de FF1 e da varredura de JSON | Não |
+| `tests/Anonimizador.IntegrationTests` | Consultas em bancos reais, só pela API pública: SQL Server e PostgreSQL em contêineres (Testcontainers), SQLite em memória; roda em `net10.0`. Sem Docker, os dois primeiros são pulados localmente e falham na CI | Não |
+| `benchmarks/Anonimizador.Benchmarks` | Medir o custo de FF1, da transformação e da varredura de texto livre | Não |
 
 Um projeto de exemplos (`samples/`), consumindo apenas a API pública, fica para depois da v1.
 
@@ -66,9 +68,9 @@ Um projeto de exemplos (`samples/`), consumindo apenas a API pública, fica para
   metadados do pacote, símbolos para SourceLink.
 - **`Directory.Packages.props`**: *Central Package Management*; nenhum `.csproj` declara versão de pacote.
 - **`.editorconfig`**: estilo de código e severidade de analisadores.
-- **`global.json`**: hoje só ativa a *Microsoft.Testing.Platform* no `dotnet test`, exigida pelo xUnit v3
-  a partir do SDK 10. Não fixa a versão do SDK: a máquina de desenvolvimento só tem o SDK 11 RC; antes de
-  publicar no NuGet, fixar ali um SDK estável.
+- **`global.json`**: ativa a *Microsoft.Testing.Platform* no `dotnet test`, exigida pelo xUnit v3 a partir do
+  SDK 10, e fixa o SDK 10 (`10.0.100`, com `rollForward: latestFeature`), para o pacote não sair de um SDK
+  mais novo por acaso.
 
 ## Testes
 
@@ -170,6 +172,21 @@ pode acrescentar proteção (uma regra de transformação ou a heurística), nun
 `Varrer` por alias não se aplicam quando há origem, e a proteção de chaves olha a origem, para que
 `telefone AS id` continue anonimizado.
 
+Sem origem, o nome no resultado pode ser um alias qualquer. Com `Block`, ele não libera a coluna: nome de ID,
+`Ignorar` e `Varrer` não se aplicam; só o que o banco informa (identity, GUID, tipo de chave) e as transformações
+valem. Com `Pass`, o nome vale, e `Cpf AS Id` sai em claro. O que cada provedor informa:
+
+| Provedor | Origem | Schema |
+|---|---|---|
+| SqlClient | Só com `KeyInfo`; sem alias, vem só a tabela, e o nome no resultado é usado como o de origem | Não |
+| Npgsql | Só com `KeyInfo`; a coluna de uma view tem a própria view como origem | Sim, com `KeyInfo` |
+| SQLite | Por padrão; num `UNION`, só a do primeiro `SELECT` | Não |
+
+Quando falta o schema, uma transformação para `schema.tabela.coluna` casa pela tabela e pela coluna; `Ignorar` e
+`Varrer` com schema não casam, porque liberariam a tabela de mesmo nome em outro schema. Transformações de tipos
+diferentes para a mesma tabela e coluna em schemas distintos são ambíguas, e a coluna é bloqueada com qualquer
+política.
+
 Uma decisão não guarda valores nem nomes de coluna, e o classificador pode ser usado por várias threads.
 
 ### `Data`
@@ -187,10 +204,14 @@ teste de reflexão falha se o .NET acrescentar um novo.
 
 Por ação: `Pass` vai direto ao reader original (inclusive os getters tipados); `Block` devolve `DBNull` sem
 ler o original; `Transform` usa o primeiro transformador que aceitar o valor; `Scan` passa pelo
-`TextScanner` (ver `Detection`). Metadados e tipos CLR passam intactos. Um valor que nenhum transformador aceita passa como
-está (decisão provisória); um valor aceito cujo substituto não cabe no tipo da coluna (um CPF válido numa
-coluna `int`) sai como `DBNull`, para que um documento válido nunca saia intacto. As duas regras ficam num
-único ponto: `AnonymizingDataReader.Transform`.
+`TextScanner` (ver `Detection`). Metadados e tipos CLR passam intactos.
+
+Um texto que nenhum transformador aceita passa pelo `TextScanner`, nas duas políticas; se algo foi trocado, sai o
+texto com a troca e o resto como está. Sem nenhuma troca, ou se o valor não é texto, `Pass` o deixa passar como
+está (decisão provisória) e `Block` devolve `DBNull`. Texto vazio ou só com espaços passa nas duas. Um valor
+aceito cujo substituto não cabe no tipo da coluna (um CPF válido numa coluna `int`) sai como `DBNull`, para que
+um documento válido nunca saia intacto. As regras ficam em
+`AnonymizingDataReader.Transform` e `Refused`.
 
 ### `Detection`
 
