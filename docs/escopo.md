@@ -275,7 +275,9 @@ Para varrer uma coluna assim, é preciso configurá-la com `varrer`.
 
 Limite conhecido, também com `Bloquear`: o substituto de um e-mail preserva o final do domínio quando ele é
 conhecido. `CONCAT('a@b.', Nome) AS Email` não faz o nome sair, mas um trecho igual a um final conhecido sai (`io`,
-de "Mario"), e um `CASE` que escolhe entre `a@b.com` e `a@b.net` responde sim ou não sobre o dado.
+de "Mario"), e um `CASE` que escolhe entre `a@b.com` e `a@b.net` responde sim ou não sobre o dado. As partes
+preservadas do CNPJ (a ordem) e do telefone (o DDD e o início do assinante) têm o mesmo limite, se a consulta
+montar nelas um pedaço do dado. Restringir as expressões é papel do MCP.
 
 Detectores e transformadores são **extensíveis**: o consumidor registra tipos próprios.
 
