@@ -198,6 +198,14 @@ A mesma consulta no SQL Server, com três configurações (em negrito, o dado re
 Um transformador e, se quiser encontrar o tipo em texto livre, um detector. Exemplo com placa de veículo:
 
 ```csharp
+using System.Diagnostics.CodeAnalysis;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using Anonimizador;
+using Anonimizador.Detection;
+using Anonimizador.Transformation;
+
 sealed class PlacaTransformer(byte[] key) : IValueTransformer
 {
     public string Type => "placa";
@@ -224,7 +232,11 @@ sealed class PlacaDetector : ITextDetector
     public IEnumerable<TextMatch> Detect(string text) =>
         Regex.Matches(text, @"\b[A-Z]{3}\d[A-Z0-9]\d{2}\b").Select(m => new TextMatch(m.Index, m.Length));
 }
+```
 
+Uso, com `placaKey` sendo uma chave própria de 32 bytes:
+
+```csharp
 using var anonymizer = new AnonymizerBuilder()
     .UseKeyFromEnvironment("ANONIMIZADOR_CHAVE")
     .AddTransformer(new PlacaTransformer(placaKey))
@@ -324,6 +336,10 @@ Desempenho aproximado (BenchmarkDotNet, job curto, .NET 8, Intel Core i5-13450HX
   outro vira `com`. Quem escreve a consulta ainda descobre algo por ele, até com `Block`: um trecho do dado igual a
   um final conhecido sai (`io`, de "Mario"), e `CASE WHEN Nome LIKE 'M%' THEN 'a@b.com' ELSE 'a@b.net' END AS Email`
   responde sim ou não. No MCP, restrinja também as expressões.
+- **CNPJ e telefone também preservam uma parte do valor:** a ordem do CNPJ (`0001`), o DDD e o primeiro dígito do
+  assinante. Dados comuns não vazam por aí, mas uma consulta pode montar um CNPJ válido com quatro dígitos do CPF
+  no lugar da ordem, e eles saem, até com `Block`. O mesmo vale para o DDD. A proteção é a mesma: restringir as
+  expressões no MCP.
 - **No SQLite, `UNION` pode vazar até com `Block`:** o provedor informa só a origem do primeiro `SELECT`.
   `SELECT Id … UNION ALL SELECT Cpf …` devolve o CPF real. No MCP, recuse `UNION` nesse banco.
 - **No PostgreSQL, a origem de uma coluna de view é a própria view.** Uma view que renomeia `cpf` para `id_x`
