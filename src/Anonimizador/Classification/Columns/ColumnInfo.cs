@@ -45,7 +45,7 @@ internal sealed class ColumnInfo
     /// <summary>Tabela de origem, quando informada.</summary>
     public string? BaseTableName { get; init; }
 
-    /// <summary>Nome da coluna na tabela de origem, quando informado.</summary>
+    /// <summary>Nome da coluna na tabela de origem, quando conhecido.</summary>
     public string? BaseColumnName { get; init; }
 
     /// <summary>Se a coluna é identity ou de autoincremento.</summary>
@@ -54,7 +54,7 @@ internal sealed class ColumnInfo
     /// <summary>Tamanho máximo declarado (por exemplo, o <c>n</c> de <c>varchar(n)</c>), quando informado.</summary>
     public int? ColumnSize { get; init; }
 
-    /// <summary>Se o provedor informou o nome da coluna de origem.</summary>
+    /// <summary>Se a coluna de origem é conhecida; sem ela, <see cref="Name"/> pode ser um alias qualquer.</summary>
     public bool HasOrigin => !string.IsNullOrWhiteSpace(BaseColumnName);
 
     /// <summary>O nome que identifica a coluna: o de origem, se houver; senão, o do resultado.</summary>

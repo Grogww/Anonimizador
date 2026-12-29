@@ -45,12 +45,52 @@ public sealed class ColumnSchemaTests
     }
 
     [Fact]
+    public void SoComATabela_ONomeNoResultadoEODaOrigem()
+    {
+        // SqlClient com KeyInfo: o nome de origem só vem quando a coluna tem alias.
+        using TestReader reader = TableOnly(null);
+
+        ColumnInfo column = Assert.Single(ColumnSchema.Read(reader));
+
+        Assert.True(column.HasOrigin);
+        Assert.Equal("IdCidade", column.BaseColumnName);
+    }
+
+    [Theory]
+    [InlineData("IsAliased")]
+    [InlineData("IsExpression")]
+    public void SoComATabela_AliasOuExpressao_FicaSemOrigem(string flag)
+    {
+        using TestReader reader = TableOnly(flag);
+
+        Assert.False(Assert.Single(ColumnSchema.Read(reader)).HasOrigin);
+    }
+
+    [Fact]
     public void ResultadoSemColunas_DevolveVazio()
     {
         using var reader = new TestReader(SchemaMode.Native, new DataTable("Vazia"));
 
         Assert.Empty(ColumnSchema.Read(reader));
     }
+
+    private static TestReader TableOnly(string? flag) =>
+        new(SchemaMode.Native, Tables.Create("Clientes", [("IdCidade", typeof(int))]))
+        {
+            EditSchema = schema =>
+            {
+                schema.Rows[0]["BaseColumnName"] = DBNull.Value;
+                if (flag is not null)
+                {
+                    if (!schema.Columns.Contains(flag))
+                    {
+                        schema.Columns.Add(flag, typeof(bool));
+                    }
+
+                    schema.Rows[0][flag] = true;
+                }
+            },
+        };
 
     [Fact]
     public void NaoLeValores()

@@ -14,5 +14,19 @@ public enum UnclassifiedPolicy
     /// colunas ignoradas por configuração; as demais saem como <see cref="DBNull"/>, e só são varridas as
     /// colunas configuradas para varredura.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// O nome da coluna só a libera quando o provedor informa a origem dela; sem isso, o nome pode ser um
+    /// alias (<c>Cpf AS Id</c>). Sem origem, colunas com nome de ID saem como <see cref="DBNull"/>, e
+    /// <see cref="AnonymizerBuilder.IgnoreColumn"/> e <see cref="AnonymizerBuilder.ScanColumn"/> não se
+    /// aplicam. Colunas identity, <see cref="Guid"/> e de tipo de chave continuam passando.
+    /// </para>
+    /// <para>
+    /// SqlClient e Npgsql só informam a origem quando a consulta é executada com
+    /// <see cref="System.Data.CommandBehavior.KeyInfo"/>; expressões nunca têm origem. O SQLite, num
+    /// <c>UNION ALL</c>, informa só a origem do primeiro <c>SELECT</c>: os valores dos demais podem sair
+    /// com a classificação errada.
+    /// </para>
+    /// </remarks>
     Block,
 }

@@ -105,7 +105,11 @@ public sealed class AnonymizerBuilder
     /// <summary>Passa uma coluna intacta (dado não pessoal, ou chave que a heurística não reconhece).</summary>
     /// <param name="column"><c>coluna</c>, <c>tabela.coluna</c> ou <c>schema.tabela.coluna</c>.</param>
     /// <returns>Este builder.</returns>
-    /// <remarks>Quando o provedor informa a origem da coluna, a regra só se aplica pela origem, nunca pelo alias.</remarks>
+    /// <remarks>
+    /// Quando o provedor informa a origem da coluna, a regra só se aplica pela origem, nunca pelo alias. Sem
+    /// origem, vale o nome no resultado, exceto com <see cref="UnclassifiedPolicy.Block"/>, em que a regra
+    /// não se aplica.
+    /// </remarks>
     /// <exception cref="ArgumentException">Coluna inválida ou já configurada.</exception>
     /// <exception cref="InvalidOperationException"><see cref="Build"/> já foi chamado.</exception>
     public AnonymizerBuilder IgnoreColumn(string column) => AddRule(column, ColumnRule.Ignore);
@@ -113,6 +117,10 @@ public sealed class AnonymizerBuilder
     /// <summary>Varre uma coluna como texto livre, mesmo com a política <see cref="UnclassifiedPolicy.Block"/>.</summary>
     /// <param name="column"><c>coluna</c>, <c>tabela.coluna</c> ou <c>schema.tabela.coluna</c>.</param>
     /// <returns>Este builder.</returns>
+    /// <remarks>
+    /// Com <see cref="UnclassifiedPolicy.Block"/>, a regra só se aplica quando o provedor informa a origem da
+    /// coluna: a varredura não reconhece nomes de pessoas nem altera números, e um alias poderia expô-los.
+    /// </remarks>
     /// <exception cref="ArgumentException">Coluna inválida ou já configurada.</exception>
     /// <exception cref="InvalidOperationException"><see cref="Build"/> já foi chamado.</exception>
     public AnonymizerBuilder ScanColumn(string column) => AddRule(column, ColumnRule.Scan);

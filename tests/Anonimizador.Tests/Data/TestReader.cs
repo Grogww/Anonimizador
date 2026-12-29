@@ -23,6 +23,9 @@ internal sealed class TestReader(SchemaMode schema, params DataTable[] tables) :
 {
     private readonly DataTableReader _inner = new(tables);
 
+    /// <summary>Altera o esquema nativo antes de devolvê-lo, para imitar o de outro provedor.</summary>
+    public Action<DataTable>? EditSchema { get; init; }
+
     public int ValueReads { get; private set; }
 
     public bool Disposed { get; private set; }
@@ -43,10 +46,26 @@ internal sealed class TestReader(SchemaMode schema, params DataTable[] tables) :
 
     public override DataTable? GetSchemaTable() => schema switch
     {
-        SchemaMode.Native => _inner.GetSchemaTable(),
+        SchemaMode.Native => NativeSchema(),
         SchemaMode.Missing => null,
         _ => throw new NotSupportedException(),
     };
+
+    private DataTable? NativeSchema()
+    {
+        DataTable? table = _inner.GetSchemaTable();
+        if (table is not null && EditSchema is not null)
+        {
+            foreach (DataColumn column in table.Columns)
+            {
+                column.ReadOnly = false;
+            }
+
+            EditSchema(table);
+        }
+
+        return table;
+    }
 
     public override bool GetBoolean(int ordinal) => Count(_inner.GetBoolean(ordinal));
 
