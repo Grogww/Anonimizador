@@ -15,8 +15,8 @@ public abstract class TestDatabase : IAsyncLifetime
     /// <summary>Se o provedor informa a coluna de origem ao executar a consulta com esse comportamento.</summary>
     public abstract bool InformsOrigin(CommandBehavior behavior);
 
-    /// <summary>A expressão que concatena um texto vazio à coluna.</summary>
-    public virtual string AppendEmpty(string column) => $"{column} || ''";
+    /// <summary>A expressão que concatena um texto fixo a uma expressão de texto.</summary>
+    public virtual string Append(string expression, string text) => $"{expression} || '{text}'";
 
     /// <summary>A expressão com os nove primeiros dígitos de uma coluna numérica.</summary>
     public abstract string FirstNineDigits(string column);

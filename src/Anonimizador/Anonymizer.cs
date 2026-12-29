@@ -109,8 +109,9 @@ public sealed class Anonymizer : IDisposable
     /// <para>
     /// Colunas de texto não classificadas (e as de <see cref="AnonymizerBuilder.ScanColumn"/>) passam pela
     /// varredura de texto livre, como em <see cref="AnonymizeText"/>. Valores que não são do tipo da coluna
-    /// (um CPF com dígito verificador errado) passam como estão. Já um valor do tipo cujo substituto não cabe no tipo CLR da coluna (um CPF numa coluna
-    /// <see cref="int"/>) sai como <see cref="DBNull"/>, para que o original não saia intacto.
+    /// (um CPF com dígito verificador errado) seguem a <see cref="UnclassifiedPolicy"/>. Já um valor do tipo cujo
+    /// substituto não cabe no tipo CLR da coluna (um CPF numa coluna <see cref="int"/>) sai sempre como
+    /// <see cref="DBNull"/>, para que o original não saia intacto.
     /// </para>
     /// </remarks>
     /// <param name="reader">O reader da consulta, antes da primeira leitura.</param>

@@ -102,7 +102,7 @@ produto para usos mais amplos e para a publicação externa. O que não está na
 | Entrada do reader | `DbDataReader` (todo provedor ADO.NET e o Dapper devolvem um); o tipo concreto do reader é interno |
 | Coluna bloqueada | Sai como `DBNull`, sem ler o original |
 | Coluna sem origem conhecida | Com `Bloquear`, o nome no resultado não a libera: nome de ID, `ignorar` e `varrer` não valem; identity, GUID e transformações, sim |
-| Valor recusado numa coluna classificada | O texto é varrido, nas duas políticas. Sem nenhuma troca, passa como está com `Passar` (provisório) e sai como `DBNull` com `Bloquear` |
+| Valor recusado numa coluna classificada | Com `Bloquear`, sai sempre como `DBNull`, mesmo que a varredura trocasse algo. Com `Passar`, o texto é varrido e o que não for detectado passa como está (provisório) |
 | Regra com schema quando o provedor não o informa | A transformação vale para a tabela de mesmo nome em qualquer schema; `ignorar` e `varrer` não se aplicam; tipos diferentes em schemas distintos bloqueiam a coluna |
 | Substituto que não cabe no tipo da coluna | Sai como `DBNull` (devolver o original entregaria um documento válido intacto) |
 | Chave na variável de ambiente | Base64 de ao menos 32 bytes |
@@ -268,9 +268,12 @@ Dois casos vazam até com `Bloquear`, porque a origem informada não é a do dad
 
 Com `Bloquear`, nada que não tenha sido classificado como seguro sai: só passam as chaves internas e as
 colunas ignoradas por configuração, e o texto não classificado é bloqueado em vez de varrido (a varredura
-não pega nomes; NER é v2). A exceção é o texto recusado numa coluna classificada: ele é varrido, e se algo for
-trocado o resto sai como está, inclusive um nome. Uma expressão pode provocar isso
-(`CONCAT(Nome, ' a@b.com') AS Nome`).
+não pega nomes; NER é v2). O mesmo vale para o valor recusado numa coluna classificada, que sai como `DBNull`: se
+fosse varrido, uma expressão como `CONCAT(Nome, ' a@b.com') AS Nome` faria o nome sair junto do e-mail trocado.
+Para varrer uma coluna assim, é preciso configurá-la com `varrer`.
+
+Limite conhecido, também com `Bloquear`: o substituto de um e-mail preserva o final do domínio, e uma expressão
+como `CONCAT('a@b.', Nome) AS Email` faz sair ali um nome de uma só palavra.
 
 Detectores e transformadores são **extensíveis**: o consumidor registra tipos próprios.
 
@@ -292,6 +295,6 @@ Detectores e transformadores são **extensíveis**: o consumidor registra tipos 
 - **Valor inválido numa coluna classificada, com `Passar`** (CPF com DV errado, texto que não é do tipo): se a
   varredura não trocar nada, provisoriamente passa como está, porque `NULL` quebraria e fragmentaria os dados.
   Risco: um CPF real digitado com erro continua sendo dado pessoal. A decisão definitiva fica para o uso real.
-  Com `Bloquear`, usado no caso MCP, está decidido: sai como `DBNull`.
+  Com `Bloquear`, usado no caso MCP, está decidido: sai sempre como `DBNull`, sem varredura.
   Já o substituto que não cabe no tipo da coluna (um CPF válido numa coluna `int`) sai como `DBNull`: ali o
   original seria um documento válido.

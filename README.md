@@ -283,7 +283,7 @@ Como o resultado é determinístico, rodar o script em cada tabela mantém os CP
 |---|---|
 | Mesmo valor + mesma chave → mesmo substituto, entre tabelas, consultas e execuções | Não restaura os valores originais (planejado para a v1.x) |
 | CPF, CNPJ e telefone sem colisão (permutação) | Não encontra nomes nem endereços em texto livre |
-| Substitutos passam na validação de DV e mantêm o formato | Não gera substituto para valor inválido em coluna classificada: o texto é varrido e, se nada for trocado, **passa como está** com `Pass` e sai como `DBNull` com `Block` |
+| Substitutos passam na validação de DV e mantêm o formato | Não gera substituto para valor inválido em coluna classificada: com `Block`, sai como `DBNull`; com `Pass`, o texto é varrido e o que não for detectado **passa como está** |
 | Chaves internas (com `Block`, só se a origem for conhecida), metadados e tipos CLR intactos | Não reconhece uma coluna renomeada por alias quando o provedor não informa a origem: com `Pass`, o dado real **pode sair**; com `Block`, sai como `DBNull` |
 | Nenhuma chamada de rede; sem dependências além da BCL | Não lê JSON nem outros formatos além de `DbDataReader` e texto |
 | `Anonymizer` seguro para várias threads | O reader devolvido, como qualquer reader, não é |
@@ -314,10 +314,14 @@ Desempenho aproximado (BenchmarkDotNet, job curto, .NET 8, Intel Core i5-13450HX
 - **Os filtros rodam no banco, sobre o dado real.** `WHERE Cpf LIKE '529%'` revela quem tem um CPF com esse
   início, e consultas repetidas permitem descobrir o valor, com qualquer política. A biblioteca só vê o
   resultado: quem precisa restringir as consultas é o servidor MCP.
-- **Nomes no meio de outro texto saem, inclusive com `Block`.** Na coluna `Nome`, o valor
-  `Maria Souza, CPF 529.982.247-25` vira `Maria Souza, CPF 680.133.296-15`. Uma consulta pode provocar isso de
-  propósito: `CONCAT(Nome, ' a@b.com') AS Nome` devolve o nome real, e o mesmo vale para um pedaço do CPF. No
-  MCP, restrinja também as expressões.
+- **Com `Pass`, nomes no meio de outro texto saem.** Na coluna `Nome`, o valor
+  `Maria Souza, CPF 529.982.247-25` vira `Maria Souza, CPF 680.133.296-15`. Com `Block`, sai `DBNull`, e juntar
+  um e-mail ao nome (`CONCAT(Nome, ' a@b.com') AS Nome`) também não o libera.
+- **Com `Block`, uma coluna `Cpf` que guarda `CPF: 529.982.247-25` sai como `DBNull`.** Para receber o texto com o
+  CPF trocado, use `ScanColumn("tabela.coluna")`, que exige origem conhecida. O resto do texto sai em claro,
+  inclusive nomes.
+- **O final do domínio de um e-mail é preservado, até com `Block`.** `CONCAT('a@b.', Nome) AS Email` devolve um
+  nome de uma só palavra no lugar do `.com`. No MCP, restrinja também as expressões.
 - **No SQLite, `UNION` pode vazar até com `Block`:** o provedor informa só a origem do primeiro `SELECT`.
   `SELECT Id … UNION ALL SELECT Cpf …` devolve o CPF real. No MCP, recuse `UNION` nesse banco.
 - **No PostgreSQL, a origem de uma coluna de view é a própria view.** Uma view que renomeia `cpf` para `id_x`
