@@ -20,6 +20,7 @@ internal static class EmbeddedLists
     private static readonly Lazy<ImmutableArray<string>> _surnames = new(() => Load("sobrenomes.txt"));
     private static readonly Lazy<FrozenSet<string>> _publicEmailProviders = new(() => LoadSet("provedores-email.txt"));
     private static readonly Lazy<FrozenSet<string>> _domainSuffixes = new(() => LoadSet("sufixos-dominio.txt"));
+    private static readonly Lazy<FrozenSet<string>> _singleLabelSuffixes = new(() => LoadSet("sufixos-simples.txt"));
     private static readonly Lazy<ImmutableArray<string>> _domainStarts = new(() => Load("dominio-inicios.txt"));
     private static readonly Lazy<ImmutableArray<string>> _domainEndings = new(() => Load("dominio-finais.txt"));
 
@@ -37,6 +38,9 @@ internal static class EmbeddedLists
 
     /// <summary>Sufixos de domínio com mais de um rótulo (<c>com.br</c>, <c>gov.br</c>…), em minúsculas.</summary>
     public static FrozenSet<string> DomainSuffixes => _domainSuffixes.Value;
+
+    /// <summary>Sufixos de domínio de um rótulo só (<c>com</c>, <c>org</c>…) preservados no substituto, em minúsculas.</summary>
+    public static FrozenSet<string> SingleLabelSuffixes => _singleLabelSuffixes.Value;
 
     /// <summary>Começos de nomes de domínio fictícios.</summary>
     public static ImmutableArray<string> DomainStarts => _domainStarts.Value;

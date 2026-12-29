@@ -320,8 +320,10 @@ Desempenho aproximado (BenchmarkDotNet, job curto, .NET 8, Intel Core i5-13450HX
 - **Com `Block`, uma coluna `Cpf` que guarda `CPF: 529.982.247-25` sai como `DBNull`.** Para receber o texto com o
   CPF trocado, use `ScanColumn("tabela.coluna")`, que exige origem conhecida. O resto do texto sai em claro,
   inclusive nomes.
-- **O final do domínio de um e-mail é preservado, até com `Block`.** `CONCAT('a@b.', Nome) AS Email` devolve um
-  nome de uma só palavra no lugar do `.com`. No MCP, restrinja também as expressões.
+- **O final do domínio de um e-mail só é preservado se for conhecido** (`com`, `com.br`, `org`, `io`…); qualquer
+  outro vira `com`. Quem escreve a consulta ainda descobre algo por ele, até com `Block`: um trecho do dado igual a
+  um final conhecido sai (`io`, de "Mario"), e `CASE WHEN Nome LIKE 'M%' THEN 'a@b.com' ELSE 'a@b.net' END AS Email`
+  responde sim ou não. No MCP, restrinja também as expressões.
 - **No SQLite, `UNION` pode vazar até com `Block`:** o provedor informa só a origem do primeiro `SELECT`.
   `SELECT Id … UNION ALL SELECT Cpf …` devolve o CPF real. No MCP, recuse `UNION` nesse banco.
 - **No PostgreSQL, a origem de uma coluna de view é a própria view.** Uma view que renomeia `cpf` para `id_x`

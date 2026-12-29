@@ -1,0 +1,27 @@
+# Sufixos de domínio de um rótulo só, preservados no substituto; qualquer outro vira "com".
+# Lista curta de propósito: a lista oficial tem sufixos que também são nomes (kim, rio), e um dado pessoal no fim do domínio sairia por eles.
+# Acrescentar ou remover um item muda o substituto dos e-mails com esse sufixo.
+com
+net
+org
+gov
+edu
+mil
+int
+info
+biz
+app
+dev
+tech
+online
+site
+store
+cloud
+shop
+blog
+br
+pt
+io
+co
+ai
+me

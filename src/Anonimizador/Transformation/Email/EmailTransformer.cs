@@ -17,7 +17,8 @@ namespace Anonimizador.Transformation.Email;
 /// </para>
 /// <para>
 /// O domínio de provedor público é preservado. O de empresa vira começo + final de domínio fictício, com o
-/// mesmo sufixo, e a chave da seleção é o domínio inteiro: todos os endereços de uma empresa ficam com o
+/// sufixo original se ele for conhecido (<see cref="ParsedEmail.SubstituteSuffix"/>), e a chave da seleção é o
+/// domínio original inteiro, inclusive um sufixo desconhecido: todos os endereços de uma empresa ficam com o
 /// mesmo domínio substituto. Colisões são possíveis e aceitas: o e-mail não relaciona registros.
 /// </para>
 /// <para>Seguro para uso por várias threads ao mesmo tempo.</para>

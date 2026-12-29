@@ -14,6 +14,8 @@ namespace Anonimizador.Detection.Detectors;
 /// <para>
 /// Pontos no começo da parte local e pontos ou hífens no fim do domínio ficam fora do trecho
 /// (<c>escreva para joao@empresa.com.br.</c>). O trecho só é aceito se o <see cref="EmailFormat"/> o validar.
+/// O sufixo do domínio não precisa ser conhecido: o endereço é trocado do mesmo jeito, e o sufixo sai como
+/// <see cref="EmailFormat.FallbackSuffix"/>.
 /// </para>
 /// </remarks>
 internal sealed class EmailDetector : PatternDetector

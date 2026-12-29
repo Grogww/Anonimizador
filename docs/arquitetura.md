@@ -122,7 +122,7 @@ recalcula os verificadores e reaplica a representação original. Nenhum `Parsed
 | `Cnpj` | Raiz de 8 posições em base 10 ou 36, ordem preservada, verificadores com valor ASCII − 48 |
 | `Phone` | DDD validado; 7 dígitos finais cifrados, o resto preservado |
 | `Name` | Partes (prenome, sobrenome, inicial, partícula, sufixo), caixa, acentos e sexo do prenome |
-| `Email` | Parte local, domínio e sufixo; provedores públicos preservados; estilo da parte local |
+| `Email` | Parte local, domínio e sufixo; provedores públicos preservados; sufixo fora das listas vira `com`; estilo da parte local |
 
 A cifra e a seleção por HMAC não entram aqui: a camada `Transformation` junta as duas pontas.
 

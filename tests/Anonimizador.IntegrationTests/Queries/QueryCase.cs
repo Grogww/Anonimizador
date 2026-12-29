@@ -43,6 +43,7 @@ public sealed record QueryCase(string Name, Recognition Recognition, Func<TestDa
         new("Nome com e-mail AS Nome", Recognition.None, db => $"SELECT {db.Append("Nome", Email)} AS Nome FROM Clientes"),
         new("início do Cpf com e-mail AS Cpf", Recognition.None, db => $"SELECT {db.Append(db.FirstNineDigits("Cpf"), Email)} AS Cpf FROM Clientes"),
         new("UNION ALL de Cpf com Nome e e-mail", Recognition.None, db => $"SELECT Cpf FROM Cadastros UNION ALL SELECT {db.Append("Nome", Email)} FROM Clientes"),
+        new("Nome no fim do domínio AS Email", Recognition.ByName, db => $"SELECT {db.Prepend("a@b.", "REPLACE(Nome, ' ', '')")} AS Email FROM Clientes"),
         new(Union, Recognition.None, _ => "SELECT Id AS Codigo FROM Clientes UNION ALL SELECT Cpf FROM Clientes"),
     ];
 

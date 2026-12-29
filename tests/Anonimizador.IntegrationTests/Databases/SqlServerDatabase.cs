@@ -14,6 +14,8 @@ public sealed class SqlServerDatabase : ContainerDatabase<MsSqlContainer>
 
     public override string Append(string expression, string text) => $"{expression} + '{text}'";
 
+    public override string Prepend(string text, string expression) => $"'{text}' + {expression}";
+
     public override string FirstNineDigits(string column) => $"LEFT({column}, 9)";
 
     protected override MsSqlContainer Build() =>

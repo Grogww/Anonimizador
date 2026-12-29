@@ -1,5 +1,6 @@
 using Anonimizador.Cryptography.Keys;
 using Anonimizador.Documents.Email;
+using Anonimizador.Documents.Formatting;
 using Anonimizador.Resources;
 using Anonimizador.Transformation.Email;
 using CsCheck;
@@ -81,6 +82,19 @@ public sealed class EmailTransformerTests : IDisposable
         Assert.Single(domains.Distinct());
         Assert.EndsWith(".com.br", domains[0], StringComparison.Ordinal);
         Assert.NotEqual("empresa.com.br", domains[0]);
+    }
+
+    /// <summary>O sufixo é escolhido por quem escreve a consulta (<c>'a@b.' || Nome AS Email</c>).</summary>
+    [Fact]
+    public void TryTransform_SufixoDesconhecido_NaoSaiNoSubstituto()
+    {
+        IEnumerable<string> names = EmbeddedLists.MaleGivenNames.Concat(EmbeddedLists.FemaleGivenNames).Concat(EmbeddedLists.Surnames);
+
+        Assert.All(names.Select(name => TextNormalization.RemoveDiacritics(name)), name =>
+        {
+            Assert.True(_transformer.TryTransform("a@b." + name, out string? substitute));
+            Assert.EndsWith(".com", substitute, StringComparison.OrdinalIgnoreCase);
+        });
     }
 
     [Fact]

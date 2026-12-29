@@ -18,6 +18,9 @@ public abstract class TestDatabase : IAsyncLifetime
     /// <summary>A expressão que concatena um texto fixo a uma expressão de texto.</summary>
     public virtual string Append(string expression, string text) => $"{expression} || '{text}'";
 
+    /// <summary>A expressão que concatena uma expressão de texto a um texto fixo.</summary>
+    public virtual string Prepend(string text, string expression) => $"'{text}' || {expression}";
+
     /// <summary>A expressão com os nove primeiros dígitos de uma coluna numérica.</summary>
     public abstract string FirstNineDigits(string column);
 

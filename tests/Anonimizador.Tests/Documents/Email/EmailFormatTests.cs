@@ -98,6 +98,22 @@ public sealed class EmailFormatTests
         Assert.Equal(expected, EmailFormat.Format(email, local, domainName));
     }
 
+    [Theory]
+    [InlineData("a@b.Maria", "maria", "ana@valetec.com")]
+    [InlineData("A@B.SOUZA", "souza", "ANA@VALETEC.COM")]
+    [InlineData("a@b.ma", "ma", "ana@valetec.com")]
+    [InlineData("a@b.com.maria", "maria", "ana@valetec.com")]
+    [InlineData("a@maria.br", "br", "ana@valetec.br")]
+    [InlineData("a@empresa.io", "io", "ana@valetec.io")]
+    [InlineData("a@empresa.co.uk", "co.uk", "ana@valetec.co.uk")]
+    public void Format_SoPreservaSufixoConhecido(string original, string suffix, string expected)
+    {
+        Assert.True(EmailFormat.TryParse(original, out ParsedEmail? email));
+
+        Assert.Equal(suffix, email.DomainSuffix);
+        Assert.Equal(expected, EmailFormat.Format(email, "ana", "valetec"));
+    }
+
     [Fact]
     public void Format_DominioCorporativoSemSubstituto_Lanca()
     {
