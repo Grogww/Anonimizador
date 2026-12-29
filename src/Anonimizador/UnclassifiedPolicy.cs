@@ -27,6 +27,10 @@ public enum UnclassifiedPolicy
     /// <c>UNION ALL</c>, informa só a origem do primeiro <c>SELECT</c>: os valores dos demais podem sair
     /// com a classificação errada.
     /// </para>
+    /// <para>
+    /// No PostgreSQL, a origem de uma coluna de view é a própria view: uma view que renomeie <c>cpf</c> para
+    /// <c>id_x</c> libera o valor. Configure essas colunas com <see cref="AnonymizerBuilder.TransformColumn"/>.
+    /// </para>
     /// </remarks>
     Block,
 }

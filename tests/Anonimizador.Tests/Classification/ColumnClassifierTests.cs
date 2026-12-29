@@ -97,6 +97,28 @@ public sealed class ColumnClassifierTests : IDisposable
         Assert.Same(_transformers[DocumentType.Cpf], Assert.Single(decision.Transformers));
     }
 
+    [Theory]
+    [InlineData(nameof(UnclassifiedBehavior.Pass))]
+    [InlineData(nameof(UnclassifiedBehavior.Block))]
+    public void SchemaNaoInformado_RegrasDeTiposDiferentes_Bloqueia(string policy)
+    {
+        var rules = new ColumnRuleSet(
+        [
+            ColumnRule.Transform("dbo.Clientes.campo", "cpf"),
+            ColumnRule.Transform("auditoria.Clientes.campo", "cnpj"),
+            ColumnRule.Transform("dbo.Clientes.outro", "cpf"),
+            ColumnRule.Transform("auditoria.Clientes.outro", "CPF"),
+        ]);
+        var classifier = new ColumnClassifier(_transformers, rules, Enum.Parse<UnclassifiedBehavior>(policy));
+
+        Assert.Equal("#0 Block (Explicit)", classifier.Classify(WithoutSchema("campo")).ToString());
+        Assert.Equal("#0 Transform (Explicit)", classifier.Classify(WithoutSchema("outro")).ToString());
+        Assert.Equal("#0 Transform (Explicit)", classifier.Classify(Origin(0, "campo", typeof(long))).ToString());
+
+        static ColumnInfo WithoutSchema(string column) =>
+            new(0, column, typeof(long)) { BaseColumnName = column, BaseTableName = "Clientes" };
+    }
+
     [Fact]
     public void Explicita_VenceAHeuristica()
     {
