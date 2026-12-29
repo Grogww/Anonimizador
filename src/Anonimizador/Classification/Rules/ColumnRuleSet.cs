@@ -12,7 +12,10 @@ namespace Anonimizador.Classification.Rules;
 /// alias). Pelo alias, valem apenas regras de transformação: um alias, que quem escreve a consulta escolhe,
 /// nunca desliga a anonimização de uma coluna identificada pela origem.
 /// </para>
-/// <para>Sem origem, a única busca é pelo nome no resultado, com qualquer tipo de regra.</para>
+/// <para>
+/// Sem origem, a única busca é pelo nome no resultado, com qualquer tipo de regra; o
+/// <see cref="ColumnClassifier"/> descarta as de ignorar e de varrer quando a política é bloquear.
+/// </para>
 /// <para>O conjunto não muda depois de criado e pode ser usado por várias threads ao mesmo tempo.</para>
 /// </remarks>
 internal sealed class ColumnRuleSet

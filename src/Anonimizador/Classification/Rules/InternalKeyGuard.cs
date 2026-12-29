@@ -10,7 +10,8 @@ namespace Anonimizador.Classification.Rules;
 /// <c>uniqueidentifier</c>, <c>uuid</c> ou <c>rowversion</c>) e a que tem nome de ID: começa ou termina com
 /// <c>id</c>, <c>pk</c>, <c>fk</c>, <c>uuid</c> ou <c>guid</c> (<c>id_usuario</c>, <c>IdTelefone</c>,
 /// <c>cliente_id</c>, <c>ClienteId</c>). O nome usado é o de origem, quando o provedor o informa, para que
-/// um alias como <c>telefone AS id</c> não desligue a anonimização.
+/// um alias como <c>telefone AS id</c> não desligue a anonimização. Sem origem, o nome pode ser um alias:
+/// <see cref="HasKeyType"/> diz se a coluna é chave sem depender dele.
 /// </para>
 /// <para>
 /// Ser chave primária não basta: um CPF pode ser chave natural, e o FF1, por ser bijetor, mantém a
@@ -26,7 +27,11 @@ internal static class InternalKeyGuard
         new[] { "uniqueidentifier", "uuid", "rowversion" }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Se a coluna é uma chave interna do sistema.</summary>
-    public static bool IsInternalKey(ColumnInfo column)
+    public static bool IsInternalKey(ColumnInfo column) =>
+        HasKeyType(column) || HasKeyName(ColumnNameTokens.Split(column.IdentifyingName));
+
+    /// <summary>Se a coluna é chave pelo que o banco informa (identity ou tipo), qualquer que seja o nome.</summary>
+    public static bool HasKeyType(ColumnInfo column)
     {
         ArgumentNullException.ThrowIfNull(column);
 
@@ -41,12 +46,7 @@ internal static class InternalKeyGuard
             return true;
         }
 
-        if (column.DataTypeName is { } typeName && KeyTypeNames.Contains(typeName.Trim()))
-        {
-            return true;
-        }
-
-        return HasKeyName(ColumnNameTokens.Split(column.IdentifyingName));
+        return column.DataTypeName is { } typeName && KeyTypeNames.Contains(typeName.Trim());
     }
 
     /// <summary>Se as partes do nome indicam um ID; dígitos no fim (<c>cliente_id_2</c>) não contam.</summary>

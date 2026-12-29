@@ -197,8 +197,50 @@ public sealed class ColumnClassifierTests : IDisposable
             var column = new ColumnInfo(0, prefix ? $"id_{word}" : $"{word}_id", type);
 
             Assert.Equal("#0 Pass (InternalKey)", pass.Classify(column).ToString());
-            Assert.Equal("#0 Pass (InternalKey)", block.Classify(column).ToString());
+
+            // Bloqueando, o nome só vale quando vem da origem; o tipo de chave vale sempre.
+            string withoutOrigin = type == typeof(Guid) ? "#0 Pass (InternalKey)" : "#0 Block (Policy)";
+            Assert.Equal(withoutOrigin, block.Classify(column).ToString());
+            Assert.Equal("#0 Pass (InternalKey)", block.Classify(Origin(0, column.Name, type)).ToString());
         });
+    }
+
+    [Theory]
+    [InlineData("Id", typeof(long))]
+    [InlineData("Id", typeof(string))]
+    [InlineData("codigo_interno", typeof(long))]
+    [InlineData("observacao", typeof(long))]
+    [InlineData("observacao", typeof(string))]
+    public void Bloquear_SemOrigem_ONomeNaoLiberaAColuna(string alias, Type type)
+    {
+        // SELECT Cpf AS Id, Cpf AS codigo_interno, Nome AS observacao, sem a origem do provedor.
+        var rules = new ColumnRuleSet([ColumnRule.Ignore("codigo_interno"), ColumnRule.Scan("observacao")]);
+        var column = new ColumnInfo(0, alias, type);
+
+        Assert.Equal(
+            "#0 Block (Policy)",
+            new ColumnClassifier(_transformers, rules, UnclassifiedBehavior.Block).Classify(column).ToString());
+        Assert.NotEqual(ColumnAction.Block, new ColumnClassifier(_transformers, rules).Classify(column).Action);
+    }
+
+    [Fact]
+    public void Bloquear_SemOrigem_IdentityETipoDeChavePassam()
+    {
+        var classifier = new ColumnClassifier(_transformers, null, UnclassifiedBehavior.Block);
+
+        Assert.Equal("#0 Pass (InternalKey)", classifier.Classify(new ColumnInfo(0, "Id", typeof(int)) { IsIdentity = true }).ToString());
+        Assert.Equal("#0 Pass (InternalKey)", classifier.Classify(new ColumnInfo(0, "Codigo", typeof(Guid))).ToString());
+    }
+
+    [Fact]
+    public void Bloquear_SemOrigem_ORestoDaClassificacaoContinua()
+    {
+        var rules = new ColumnRuleSet([ColumnRule.Transform("valor", "cpf"), ColumnRule.Ignore("cpf"), ColumnRule.Scan("email")]);
+        var classifier = new ColumnClassifier(_transformers, rules, UnclassifiedBehavior.Block);
+
+        Assert.Equal("#0 Transform (Explicit)", classifier.Classify(new ColumnInfo(0, "valor", typeof(long))).ToString());
+        Assert.Equal("#0 Transform (ColumnName)", classifier.Classify(new ColumnInfo(0, "cpf", typeof(long))).ToString());
+        Assert.Equal("#0 Transform (ColumnName)", classifier.Classify(new ColumnInfo(0, "email", typeof(string))).ToString());
     }
 
     private static ColumnInfo Origin(int ordinal, string column, Type type, string table = "Clientes") =>

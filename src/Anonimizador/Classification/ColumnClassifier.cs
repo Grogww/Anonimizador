@@ -18,6 +18,11 @@ namespace Anonimizador.Classification;
 /// <item><description>política: passar ou bloquear.</description></item>
 /// </list>
 /// <para>
+/// Com <see cref="UnclassifiedBehavior.Block"/>, o nome no resultado nunca libera uma coluna sem origem
+/// conhecida, porque quem escreve a consulta escolhe o alias (<c>Cpf AS Id</c>): regras de ignorar e de
+/// varrer não se aplicam, e um nome de ID é bloqueado. O tipo de chave e as transformações continuam valendo.
+/// </para>
+/// <para>
 /// O classificador não muda depois de criado e pode ser usado por várias threads ao mesmo tempo. Ele não é
 /// dono do <see cref="TransformerSet"/>.
 /// </para>
@@ -85,7 +90,9 @@ internal sealed class ColumnClassifier
     {
         ArgumentNullException.ThrowIfNull(column);
 
-        if (_rules.TryMatch(column, out ColumnRule? rule))
+        bool nameIsTrusted = Unclassified != UnclassifiedBehavior.Block || column.HasOrigin;
+
+        if (_rules.TryMatch(column, out ColumnRule? rule) && (nameIsTrusted || rule.Kind == ColumnRuleKind.Transform))
         {
             return rule.Kind switch
             {
@@ -97,7 +104,9 @@ internal sealed class ColumnClassifier
 
         if (InternalKeyGuard.IsInternalKey(column))
         {
-            return ColumnDecision.Of(column, ColumnAction.Pass, ClassificationReason.InternalKey);
+            return nameIsTrusted || InternalKeyGuard.HasKeyType(column)
+                ? ColumnDecision.Of(column, ColumnAction.Pass, ClassificationReason.InternalKey)
+                : ColumnDecision.Of(column, ColumnAction.Block, ClassificationReason.Policy);
         }
 
         if (TryMatchName(column, out IReadOnlyList<DocumentType>? candidates))

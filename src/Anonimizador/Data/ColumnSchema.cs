@@ -12,6 +12,11 @@ namespace Anonimizador.Data;
 /// ou não o informa para uma coluna, ela fica só com o nome no resultado e o tipo CLR: a classificação ainda
 /// se aplica pelo nome, nunca "passa tudo" por falta de esquema.
 /// </para>
+/// <para>
+/// Alguns provedores (o SqlClient com <c>KeyInfo</c>) informam só a tabela quando a coluna não tem alias.
+/// Nesse caso o nome no resultado é o da origem, a menos que o provedor marque a coluna como alias ou
+/// expressão.
+/// </para>
 /// </remarks>
 internal static class ColumnSchema
 {
@@ -87,8 +92,22 @@ internal static class ColumnSchema
             DataTypeName = column.DataTypeName,
             BaseSchemaName = column.BaseSchemaName,
             BaseTableName = column.BaseTableName,
-            BaseColumnName = column.BaseColumnName,
+            BaseColumnName = OriginName(name, column),
             IsIdentity = column.IsIdentity == true || column.IsAutoIncrement == true,
             ColumnSize = column.ColumnSize,
         };
+
+    /// <summary>O nome da coluna de origem, ou <see langword="null"/> se a origem não é conhecida.</summary>
+    private static string? OriginName(string name, DbColumn column)
+    {
+        if (!string.IsNullOrWhiteSpace(column.BaseColumnName))
+        {
+            return column.BaseColumnName;
+        }
+
+        bool sameName = !string.IsNullOrWhiteSpace(column.BaseTableName)
+            && column.IsAliased != true
+            && column.IsExpression != true;
+        return sameName ? name : null;
+    }
 }

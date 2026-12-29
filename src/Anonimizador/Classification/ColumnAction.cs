@@ -44,7 +44,8 @@ internal enum UnclassifiedBehavior
 
     /// <summary>
     /// Nada que não tenha sido classificado como seguro sai: só passam as chaves internas e as colunas
-    /// ignoradas por configuração, e só são varridas as configuradas para varredura.
+    /// ignoradas por configuração, e só são varridas as configuradas para varredura. Sem origem conhecida,
+    /// o nome não libera a coluna.
     /// </summary>
     Block,
 }
