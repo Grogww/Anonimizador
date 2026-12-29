@@ -1,6 +1,6 @@
 # Anonimizador
 
-[![NuGet](https://img.shields.io/nuget/vpre/Anonimizador.svg)](https://www.nuget.org/packages/Anonimizador)
+[![NuGet](https://img.shields.io/nuget/v/Anonimizador.svg)](https://www.nuget.org/packages/Anonimizador)
 [![CI](https://github.com/Grogww/Anonimizador/actions/workflows/ci.yml/badge.svg)](https://github.com/Grogww/Anonimizador/actions/workflows/ci.yml)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue.svg)](https://github.com/Grogww/Anonimizador/blob/main/LICENSE)
 ![.NET 8+](https://img.shields.io/badge/.NET-8%2B-512BD4.svg)
@@ -9,7 +9,7 @@ Anonimizador de dados pessoais brasileiros para .NET. Troca CPF, CNPJ, telefone,
 fictícios válidos e determinísticos, direto no `DbDataReader`, sem nenhuma chamada de rede. O mesmo CPF vira sempre o mesmo CPF fictício, em qualquer tabela,
 e os `JOIN`s continuam funcionando.
 
-> **Prerelease (`0.x`).** A API ainda pode mudar entre versões.
+> **Versão `0.x`.** A API ainda pode mudar entre versões.
 
 ## O problema
 
@@ -41,7 +41,7 @@ formato. A chave interna `IdCliente` passa intacta.
 ## Instalação
 
 ```bash
-dotnet add package Anonimizador --prerelease
+dotnet add package Anonimizador
 ```
 
 Requer .NET 8 ou superior.
