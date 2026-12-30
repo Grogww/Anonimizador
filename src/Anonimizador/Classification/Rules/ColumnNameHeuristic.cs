@@ -29,6 +29,10 @@ namespace Anonimizador.Classification.Rules;
 /// dado, não o dado (<c>tipo_telefone</c>, <c>email_status</c>), e impedem a classificação. CPF, CNPJ e
 /// telefone exigem coluna de texto ou inteira; e-mail e nome, de texto.
 /// </para>
+/// <para>
+/// Num nome de ID (<c>cpf_id</c>, <c>IdTelefone</c>), o tipo é procurado sem as partes de chave, e a coluna
+/// inteira só é classificada quando dificilmente é uma chave estrangeira (<see cref="TryMatchKeyName"/>).
+/// </para>
 /// </remarks>
 internal static class ColumnNameHeuristic
 {
@@ -85,6 +89,62 @@ internal static class ColumnNameHeuristic
 
         return compatible;
     }
+
+    /// <summary>
+    /// Os tipos candidatos de uma coluna com nome de ID que também indica um dado pessoal (<c>cpf_id</c>).
+    /// </summary>
+    /// <remarks>
+    /// <para>De texto, a coluna segue o tipo que o resto do nome indica. Inteira, há dois riscos opostos:</para>
+    /// <list type="bullet">
+    /// <item><description>
+    /// CPF e CNPJ: só é classificada se o tipo comportar 11 dígitos (<see cref="long"/>, <see cref="ulong"/>,
+    /// <see cref="decimal"/>). Num <see cref="int"/> não cabe a maioria dos CPFs, então a coluna é uma chave
+    /// estrangeira. Trocá-la quebraria as junções, porque, com os zeros à esquerda, cerca de 1% dos IDs
+    /// pequenos são CPFs válidos;
+    /// </description></item>
+    /// <item><description>
+    /// telefone e documento: nunca é classificada, porque <c>IdTelefone</c> e <c>documento_id</c> costumam
+    /// apontar para tabelas com esses nomes.
+    /// </description></item>
+    /// </list>
+    /// </remarks>
+    /// <param name="name">O nome da coluna.</param>
+    /// <param name="dataType">O tipo CLR dos valores.</param>
+    /// <param name="candidates">Os tipos, quando a coluna deve ser transformada apesar do nome de ID.</param>
+    /// <returns>Falso se o nome não for de ID ou se a coluna for uma chave.</returns>
+    public static bool TryMatchKeyName(
+        string name, Type dataType, [NotNullWhen(true)] out IReadOnlyList<DocumentType>? candidates)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(dataType);
+        candidates = null;
+        string[] tokens = ColumnNameTokens.Split(name);
+        if (!InternalKeyGuard.HasKeyName(tokens))
+        {
+            return false;
+        }
+
+        string[] rest = tokens.Where(t => !InternalKeyGuard.IsKeyToken(t)).ToArray();
+        bool compatible = ColumnStorages.FromType(dataType) switch
+        {
+            ColumnStorage.Text => true,
+            ColumnStorage.Integer => FitsCpf(dataType) && rest.Any(IsCpfOrCnpjToken),
+            _ => false,
+        };
+
+        candidates = compatible ? Classify(rest) : null;
+        return candidates is not null;
+    }
+
+    /// <summary>Se o tipo inteiro comporta qualquer CPF (11 dígitos).</summary>
+    private static bool FitsCpf(Type dataType)
+    {
+        Type plain = Nullable.GetUnderlyingType(dataType) ?? dataType;
+        return plain == typeof(long) || plain == typeof(ulong) || plain == typeof(decimal);
+    }
+
+    private static bool IsCpfOrCnpjToken(string token) =>
+        token is "cpf" or "cpfs" or "cnpj" or "cnpjs" or "cpfcnpj" or "cnpjcpf";
 
     private static IReadOnlyList<DocumentType>? Classify(string[] tokens)
     {

@@ -23,7 +23,7 @@ public enum UnclassifiedPolicy
     /// <remarks>
     /// <para>
     /// O nome da coluna só a libera quando o provedor informa a origem dela; sem isso, o nome pode ser um
-    /// alias (<c>Cpf AS Id</c>). Sem origem, colunas com nome de ID saem como <see cref="DBNull"/>, e
+    /// alias (<c>Cpf AS Id</c>). Sem origem, chaves reconhecidas só pelo nome saem como <see cref="DBNull"/>, e
     /// <see cref="AnonymizerBuilder.IgnoreColumn"/> e <see cref="AnonymizerBuilder.ScanColumn"/> não se
     /// aplicam. Colunas identity, <see cref="Guid"/> e de tipo de chave continuam passando.
     /// </para>
