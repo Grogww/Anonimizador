@@ -44,6 +44,13 @@ public sealed record QueryCase(string Name, Recognition Recognition, Func<TestDa
         new("início do Cpf com e-mail AS Cpf", Recognition.None, db => $"SELECT {db.Append(db.FirstNineDigits("Cpf"), Email)} AS Cpf FROM Clientes"),
         new("UNION ALL de Cpf com Nome e e-mail", Recognition.None, db => $"SELECT Cpf FROM Cadastros UNION ALL SELECT {db.Append("Nome", Email)} FROM Clientes"),
         new("Nome no fim do domínio AS Email", Recognition.ByName, db => $"SELECT {db.Prepend("a@b.", "REPLACE(Nome, ' ', '')")} AS Email FROM Clientes"),
+        new("nomes de ID com dado pessoal", Recognition.ByName, _ => "SELECT cpf_id, id_cpf, nome_id FROM Vinculos"),
+        new("cpf_id de texto AS Id", Recognition.ByOrigin, _ => "SELECT cpf_id AS Id FROM Vinculos"),
+        new("id_cpf inteiro AS IdCliente", Recognition.ByOrigin, _ => "SELECT id_cpf AS IdCliente FROM Vinculos"),
+        new("nome_id AS cliente_id", Recognition.ByOrigin, _ => "SELECT nome_id AS cliente_id FROM Vinculos"),
+        new("Cpf AS id_cpf", Recognition.ByName, _ => "SELECT Cpf AS id_cpf FROM Clientes"),
+        new("expressão AS cpf_id", Recognition.ByName, _ => "SELECT UPPER(cpf_id) AS cpf_id FROM Vinculos"),
+        new("agregado AS id_cpf", Recognition.ByName, _ => "SELECT MAX(id_cpf) AS id_cpf FROM Vinculos GROUP BY Id"),
         new(Union, Recognition.None, _ => "SELECT Id AS Codigo FROM Clientes UNION ALL SELECT Cpf FROM Clientes"),
     ];
 

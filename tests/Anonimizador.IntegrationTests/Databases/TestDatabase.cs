@@ -44,8 +44,17 @@ public abstract class TestDatabase : IAsyncLifetime
         await _connection.OpenAsync();
         await ExecuteAsync($"CREATE TABLE Clientes (Id {IdentityColumn}, Nome VARCHAR(100) NOT NULL, Cpf BIGINT NOT NULL)");
         await ExecuteAsync($"CREATE TABLE Cadastros (Id {IdentityColumn}, Cpf VARCHAR(40) NOT NULL)");
+        await ExecuteAsync(
+            $"CREATE TABLE Vinculos (Id {IdentityColumn}, id_cliente INT NOT NULL, id_telefone INT NOT NULL, " +
+            "documento_id BIGINT NOT NULL, fk_cpf INT NOT NULL, cpf_id VARCHAR(20) NOT NULL, id_cpf BIGINT NOT NULL, " +
+            "cnpj_id VARCHAR(20) NOT NULL, id_email VARCHAR(100) NOT NULL, telefone_id VARCHAR(20) NOT NULL, " +
+            "nome_id VARCHAR(100) NOT NULL)");
         foreach (Person person in RealData.People)
         {
+            // 191 é um CPF válido com os zeros à esquerda: o pior valor para uma chave estrangeira.
+            await ExecuteAsync(
+                "INSERT INTO Vinculos (id_cliente, id_telefone, documento_id, fk_cpf, cpf_id, id_cpf, cnpj_id, id_email, telefone_id, nome_id) " +
+                $"VALUES (191, 191, 191, 191, '{person.MaskedCpf}', {person.Cpf}, '11222333000181', 'joao@empresa.com.br', '11987654321', '{person.Name}')");
             await ExecuteAsync($"INSERT INTO Clientes (Nome, Cpf) VALUES ('{person.Name}', {person.Cpf})");
             await ExecuteAsync($"INSERT INTO Cadastros (Cpf) VALUES ('CPF: {person.MaskedCpf}')");
         }
