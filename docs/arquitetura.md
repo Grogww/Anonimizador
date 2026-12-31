@@ -160,7 +160,7 @@ passar ou bloquear. Nenhum valor de linha é lido aqui; aplicar a decisão é pa
 | `Columns/ColumnStorage` | Texto, inteiro (`ValueKind.Number`) ou outro, a partir do tipo CLR |
 | `Columns/ColumnNameTokens` | Quebra nomes em partes: `snake_case`, `camelCase`, siglas, dígitos, sem acentos |
 | `Rules/ColumnTarget`, `ColumnRule`, `ColumnRuleSet` | Regras explícitas por `schema.tabela.coluna`, `tabela.coluna` ou `coluna`; a mais específica vence |
-| `Rules/InternalKeyGuard` | Identity, GUID e nomes de ID nunca são classificados pela heurística |
+| `Rules/InternalKeyGuard` | Identity, GUID e nomes de ID não passam pela heurística, salvo o nome de ID com um dado pessoal que a coluna comporta (`cpf_id`) |
 | `Rules/ColumnNameHeuristic` | Tipo pelo nome da coluna, exigindo armazenamento compatível |
 | `ColumnClassifier` | Aplica a precedência e devolve um `ColumnDecision` por posição |
 

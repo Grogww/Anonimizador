@@ -89,9 +89,9 @@ public sealed class ColumnClassifierTests : IDisposable
     [Fact]
     public void Explicita_VenceAProtecaoDeChave()
     {
-        var rules = new ColumnRuleSet([ColumnRule.Transform("Clientes.IdCpf", "cpf")]);
+        var rules = new ColumnRuleSet([ColumnRule.Transform("Clientes.IdCliente", "cpf")]);
 
-        ColumnDecision decision = new ColumnClassifier(_transformers, rules).Classify(Origin(0, "IdCpf", typeof(long)));
+        ColumnDecision decision = new ColumnClassifier(_transformers, rules).Classify(Origin(0, "IdCliente", typeof(long)));
 
         Assert.Equal("#0 Transform (Explicit)", decision.ToString());
         Assert.Same(_transformers[DocumentType.Cpf], Assert.Single(decision.Transformers));
@@ -207,9 +207,41 @@ public sealed class ColumnClassifierTests : IDisposable
         Assert.Empty(new ColumnClassifier(_transformers).Classify([]));
 
     [Fact]
+    public void NomeDeIdComDadoPessoal_ETransformado_ComESemOrigem_EmQualquerPolitica()
+    {
+        (string Word, DocumentType Type)[] words =
+        [
+            ("cpf", DocumentType.Cpf),
+            ("cnpj", DocumentType.Cnpj),
+            ("telefone", DocumentType.Phone),
+            ("email", DocumentType.Email),
+            ("nome", DocumentType.Name),
+            ("documento", DocumentType.Cpf),
+        ];
+
+        foreach (UnclassifiedBehavior policy in Enum.GetValues<UnclassifiedBehavior>())
+        {
+            var classifier = new ColumnClassifier(_transformers, null, policy);
+            foreach ((string word, DocumentType type) in words)
+            {
+                foreach (string name in new[] { $"id_{word}", $"{word}_id", $"fk_{word}" })
+                {
+                    ColumnInfo[] columns = [new(0, name, typeof(string)), Origin(0, name, typeof(string))];
+                    Assert.All(columns, column =>
+                    {
+                        ColumnDecision decision = classifier.Classify(column);
+                        Assert.Equal("#0 Transform (ColumnName)", decision.ToString());
+                        Assert.Same(_transformers[type], decision.Transformers[0]);
+                    });
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void ChavesInternas_NuncaSaoTransformadas_EmNenhumaPolitica()
     {
-        string[] words = ["cpf", "cnpj", "telefone", "email", "nome", "documento"];
+        string[] words = ["cliente", "pedido", "produto", "cidade", "tipo_telefone", "nome_produto"];
         Type[] types = [typeof(int), typeof(long), typeof(string), typeof(Guid)];
         var pass = new ColumnClassifier(_transformers);
         var block = new ColumnClassifier(_transformers, null, UnclassifiedBehavior.Block);

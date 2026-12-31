@@ -13,7 +13,10 @@ namespace Anonimizador.Classification;
 /// regra explícita (<see cref="ColumnRuleSet"/>): transformar, ignorar ou varrer; se for ambígua por falta do
 /// schema, bloquear, com qualquer política;
 /// </description></item>
-/// <item><description>chave interna (<see cref="InternalKeyGuard"/>): passa;</description></item>
+/// <item><description>
+/// chave interna (<see cref="InternalKeyGuard"/>): passa. Um nome de ID que também indica um dado pessoal
+/// (<c>cpf_id</c>) segue para a próxima etapa, se o tipo da coluna o comportar;
+/// </description></item>
 /// <item><description>
 /// nome da coluna (<see cref="ColumnNameHeuristic"/>), primeiro o de origem e depois o alias: transformar;
 /// </description></item>
@@ -135,7 +138,8 @@ internal sealed class ColumnClassifier
 
     private static bool TryMatchName(ColumnInfo column, [NotNullWhen(true)] out IReadOnlyList<DocumentType>? candidates)
     {
-        if (ColumnNameHeuristic.TryMatch(column.IdentifyingName, column.Storage, out candidates))
+        if (ColumnNameHeuristic.TryMatchKeyName(column.IdentifyingName, column.DataType, out candidates)
+            || ColumnNameHeuristic.TryMatch(column.IdentifyingName, column.Storage, out candidates))
         {
             return true;
         }

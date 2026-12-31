@@ -93,6 +93,19 @@ DbDataReader ─► classifica as colunas (uma vez por resultado) ─► transfo
 | Chaves internas | Passam intactas (`Id`, `IdCliente`, PKs e FKs inteiras, GUIDs) | São elas que mantêm as relações do banco |
 | Texto livre | Varredura de CPF, CNPJ, e-mail e telefone com DDD | Só troca documentos com verificadores válidos, e-mails e telefones; datas, valores e CEP ficam |
 
+Quando o nome junta ID e dado pessoal, o tipo da coluna decide:
+
+| Coluna | O que acontece |
+|---|---|
+| De texto (`cpf_id`, `id_email`, `telefone_id`, `documento_id`, `nome_id`) | Trocada pelo tipo que o nome indica |
+| `bigint` ou `decimal` com CPF ou CNPJ no nome (`IdCpf`) | Trocada |
+| `int` ou menor com CPF ou CNPJ no nome | Tratada como chave interna: não comporta a maioria dos CPFs |
+| Inteira com telefone ou documento no nome (`IdTelefone`) | Tratada como chave interna: costuma apontar para outra tabela |
+
+Para os casos em que isso não serve, use uma regra explícita: `IgnoreColumn` para uma chave `bigint` chamada
+`IdCpf`, `TransformColumn` para um telefone real guardado em `IdTelefone`. O SQLite informa todo inteiro como
+`bigint`, então nele uma chave `IdCpf` sempre precisa da regra.
+
 O formato de cada valor é reaplicado: com ou sem máscara, texto ou número, com os zeros à esquerda.
 
 ## Exemplos
@@ -321,6 +334,8 @@ Desempenho aproximado (BenchmarkDotNet, job curto, .NET 8, Intel Core i5-13450HX
 - **Um CPF digitado com erro na base não é trocado**, porque não é um CPF válido. Com `Pass`, ele chega ao
   destino como está. Com `Block`, sai como `DBNull`, e `GetString` ou `GetInt64` lançam exceção: confira antes
   com `IsDBNull`.
+- **Um telefone, CPF ou CNPJ numa coluna inteira tratada como chave sai como está**, até com `Block` se a origem
+  for conhecida: por exemplo, um telefone em `IdTelefone bigint`. Configure essas colunas com `TransformColumn`.
 - **Expressões SQL geram colunas sem origem.** `LEFT`, `SUBSTRING` e `CONCAT` podem devolver pedaços ou o valor
   inteiro. Com `Pass`, `LEFT(CpfCliente, 3)` devolve os dígitos reais; com `Block`, sai `DBNull`.
 - **Os filtros rodam no banco, sobre o dado real.** `WHERE Cpf LIKE '529%'` revela quem tem um CPF com esse

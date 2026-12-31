@@ -16,14 +16,42 @@ public sealed class InternalKeyGuardTests
     [InlineData("ClienteID")]
     [InlineData("IdTelefone")]
     [InlineData("telefone_id")]
-    [InlineData("id_email")]
-    [InlineData("IdCpf")]
     [InlineData("fk_cliente")]
     [InlineData("pk_pessoa")]
     [InlineData("pessoa_uuid")]
     [InlineData("cliente_id_2")]
     public void NomeDeId_EhChaveInterna(string name) =>
         Assert.True(InternalKeyGuard.IsInternalKey(new ColumnInfo(0, name, typeof(long))));
+
+    [Theory]
+    [InlineData("id_email", typeof(string))]
+    [InlineData("telefone_id", typeof(string))]
+    [InlineData("documento_id", typeof(string))]
+    [InlineData("cpf_id_2", typeof(string))]
+    [InlineData("IdCpf", typeof(string))]
+    [InlineData("IdCpf", typeof(long))]
+    [InlineData("IdCpf", typeof(long?))]
+    [InlineData("fk_cnpj", typeof(decimal))]
+    public void NomeDeIdComDadoPessoalQueCabeNaColuna_NaoEhChaveInterna(string name, Type type) =>
+        Assert.False(InternalKeyGuard.IsInternalKey(new ColumnInfo(0, name, type)));
+
+    [Theory]
+    [InlineData("IdCpf", typeof(int))]
+    [InlineData("IdCpf", typeof(int?))]
+    [InlineData("IdCpf", typeof(uint))]
+    [InlineData("cnpj_id", typeof(int))]
+    [InlineData("documento_id", typeof(long))]
+    [InlineData("id_email", typeof(long))]
+    [InlineData("nome_id", typeof(long))]
+    [InlineData("cpf_id", typeof(Guid))]
+    [InlineData("id_tipo_telefone", typeof(string))]
+    [InlineData("cliente_id", typeof(string))]
+    public void NomeDeIdSemDadoPessoalOuQueNaoCabe_EhChaveInterna(string name, Type type) =>
+        Assert.True(InternalKeyGuard.IsInternalKey(new ColumnInfo(0, name, type)));
+
+    [Fact]
+    public void Identity_ComNomeDeIdEDadoPessoal_EhChaveInterna() =>
+        Assert.True(InternalKeyGuard.IsInternalKey(new ColumnInfo(0, "IdCpf", typeof(long)) { IsIdentity = true }));
 
     [Theory]
     [InlineData("cpf")]
@@ -64,7 +92,7 @@ public sealed class InternalKeyGuardTests
     }
 
     [Fact]
-    public void NomeDeIdComQualquerPalavra_EhSempreChaveInterna_EAHeuristicaNaoPrecisaDecidir()
+    public void ColunaInt_ComNomeDeIdEQualquerPalavra_EhSempreChaveInterna()
     {
         string[] words = ["cpf", "cnpj", "telefone", "celular", "email", "nome", "documento", "cliente"];
         Gen.Select(Gen.OneOfConst(words), Gen.Int[0, 5], Gen.Int[0, 3]).Sample((word, form, digits) =>
@@ -81,7 +109,7 @@ public sealed class InternalKeyGuardTests
                 _ => $"{pascal}ID{suffix}",
             };
 
-            Assert.True(InternalKeyGuard.IsInternalKey(new ColumnInfo(0, name, typeof(long))), name);
+            Assert.True(InternalKeyGuard.IsInternalKey(new ColumnInfo(0, name, typeof(int))), name);
         });
     }
 }

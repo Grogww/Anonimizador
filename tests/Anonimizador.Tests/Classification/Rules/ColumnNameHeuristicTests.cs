@@ -99,4 +99,17 @@ public sealed class ColumnNameHeuristicTests
     [InlineData("nome")]
     public void ArmazenamentoIncompativel_NaoClassifica(string name) =>
         Assert.False(ColumnNameHeuristic.TryMatch(name, ColumnStorage.Other, out _));
+
+    /// <summary>A regra de nome de ID não alcança outros nomes, nem com <c>id</c> no meio.</summary>
+    [Theory]
+    [InlineData("cpf")]
+    [InlineData("documento")]
+    [InlineData("documento_id_cliente")]
+    [InlineData("nome_identificador")]
+    [InlineData("")]
+    public void NomeQueNaoEhDeId_NaoSegueARegraDeId(string name)
+    {
+        Assert.False(ColumnNameHeuristic.TryMatchKeyName(name, typeof(string), out IReadOnlyList<DocumentType>? candidates));
+        Assert.Null(candidates);
+    }
 }

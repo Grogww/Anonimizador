@@ -102,6 +102,7 @@ produto para usos mais amplos e para a publicação externa. O que não está na
 | Entrada do reader | `DbDataReader` (todo provedor ADO.NET e o Dapper devolvem um); o tipo concreto do reader é interno |
 | Coluna bloqueada | Sai como `DBNull`, sem ler o original |
 | Coluna sem origem conhecida | Com `Bloquear`, o nome no resultado não a libera: nome de ID, `ignorar` e `varrer` não valem; identity, GUID e transformações, sim |
+| Nome de ID com dado pessoal (`cpf_id`) | O ID não tem prioridade: de texto, a coluna é transformada; inteira, só com CPF ou CNPJ e se for `bigint`/`decimal`. Num `int` não cabe a maioria dos CPFs, e cerca de 1% dos IDs pequenos viram CPFs válidos com os zeros à esquerda; `IdTelefone` e `documento_id` inteiros costumam ser chaves estrangeiras |
 | Valor recusado numa coluna classificada | Com `Bloquear`, sai sempre como `DBNull`, mesmo que a varredura trocasse algo. Com `Passar`, o texto é varrido e o que não for detectado passa como está (provisório) |
 | Regra com schema quando o provedor não o informa | A transformação vale para a tabela de mesmo nome em qualquer schema; `ignorar` e `varrer` não se aplicam; tipos diferentes em schemas distintos bloqueiam a coluna |
 | Substituto que não cabe no tipo da coluna | Sai como `DBNull` (devolver o original entregaria um documento válido intacto) |
@@ -135,7 +136,8 @@ produto para usos mais amplos e para a publicação externa. O que não está na
 
 IDs substitutos — `IdUsuario`, chaves primárias e estrangeiras inteiras, GUIDs, sequências — **não são
 transformados**. Eles não identificam uma pessoa fora do banco e são o que garante o funcionamento interno
-e os joins. A heurística por nome de campo não os classifica como sensíveis, e a estratégia
+e os joins. A heurística por nome de campo não os classifica como sensíveis, a menos que o nome também indique
+um dado pessoal que a coluna comporta (`cpf_id` de texto), e a estratégia
 "identificador genérico" (v1.x) só valerá para campos configurados explicitamente (ex.: matrícula, RG).
 
 ### Normalização
@@ -246,8 +248,10 @@ vence:
 
 1. **Configuração explícita:** `schema.tabela.coluna`, `tabela.coluna` ou `coluna` → tipo, `ignorar` ou
    `varrer`; a mais específica vence.
-2. **Chaves internas:** identity/autoincremento, GUID e nomes de ID (`id_usuario`, `IdTelefone`,
-   `cliente_id`) passam intactos. Ser chave primária não basta: um CPF pode ser chave natural.
+2. **Chaves internas:** identity/autoincremento, GUID e nomes de ID (`id_usuario`, `cliente_id`) passam
+   intactos. Ser chave primária não basta: um CPF pode ser chave natural. Se o nome também indica um dado
+   pessoal, a coluna de texto (`cpf_id`, `id_email`) e a `bigint`/`decimal` com CPF ou CNPJ vão para a
+   heurística; a `int` ou menor e a inteira com telefone ou documento (`IdTelefone`) continuam chaves.
 3. **Heurística por nome de coluna:** `cpf`, `nr_cpf`, `cnpj`, `cpf_cnpj`, `documento`, `email`,
    `telefone`, `celular`, `nome`, `nome_da_mae`, …; atributos do dado (`tipo_telefone`, `email_status`) e
    nomes que não são de pessoa (`nome_produto`, `razao_social`) ficam de fora.
