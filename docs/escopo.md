@@ -78,7 +78,7 @@ produto para usos mais amplos e para a publicação externa. O que não está na
 | 5. Classificação por coluna (`Classification`) | Concluída: regras explícitas por `schema.tabela.coluna`, proteção de chaves internas, heurística por nome, varredura de texto e política, decididas uma vez por resultado a partir do esquema |
 | 6. `IDataReader` e API mínima (`Data`, raiz) | Concluída: `AnonymizingDataReader` fechado por padrão (todos os membros de leitura sobrescritos, verificado por reflexão), tipo CLR e metadados preservados, `AnonymizerBuilder` de uso único, chave direta ou por variável de ambiente (Base64) |
 | 7. Detecção em texto livre (`Detection`) | Concluída: CPF, CNPJ numérico e alfanumérico, e-mail e telefone com DDD encontrados no texto e trocados pelo mesmo substituto da coluna; `Anonymizer.AnonymizeText` e detectores próprios (`ITextDetector`); varredura linear medida até 1 MB |
-| 8. Documentação e `0.x` | Concluída: README, workflow de release com Trusted Publishing, testes de integração com SQL Server, PostgreSQL e SQLite, `0.1.0-alpha.1` (17/11/2026, descontinuada) e `0.1.0` (29/12/2026) publicadas no NuGet |
+| 8. Documentação e `0.x` | Concluída: README, workflow de release com Trusted Publishing, testes de integração com SQL Server, PostgreSQL e SQLite, `0.1.0-alpha.1` (17/11/2026, descontinuada), `0.1.0` (29/12/2026, descontinuada: colunas como `cpf_id` saíam sem troca) e `0.1.1` (31/12/2026, com a correção) publicadas no NuGet |
 
 ### Depois da v1
 
