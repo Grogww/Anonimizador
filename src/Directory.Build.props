@@ -9,7 +9,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
     <!-- Metadados do pacote NuGet. Versões 0.x: API ainda instável (SemVer). -->
-    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionPrefix>0.1.1</VersionPrefix>
     <Authors>Eduardo Fritsch Silva</Authors>
     <Copyright>Copyright 2026 Eduardo Fritsch Silva</Copyright>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
